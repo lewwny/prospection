@@ -785,12 +785,9 @@ def settings_view(request):
 def backup_download(request):
     """Copie complète de la base, à garder sur ton téléphone ou ton drive."""
     path = backups.snapshot()
-    if path is None:
-        messages.error(request, "Ta base est sur PostgreSQL : utilise les sauvegardes de ton hébergeur.")
-        return redirect("settings")
     f = path.open("rb")
     path.unlink()  # le fichier reste lisible tant qu'il est ouvert, puis disparaît
-    return FileResponse(f, as_attachment=True, filename=f"prospection-{timezone.localdate()}.sqlite3")
+    return FileResponse(f, as_attachment=True, filename=f"prospection-{timezone.localdate()}{path.suffix}")
 
 
 @login_required

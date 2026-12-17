@@ -1,5 +1,7 @@
 """Variables disponibles dans tous les écrans."""
 
+import os
+
 from django.conf import settings
 from django.utils import timezone
 
@@ -7,6 +9,12 @@ from . import services
 from .models import CLOSED_STATUSES, AIRequest, Prospect
 
 STAY_ON_SWITCH = {"today", "prospects", "pipeline", "hunts", "claude", "settings", "add"}
+
+
+def ephemeral_db() -> bool:
+    """Sur Render, une base SQLite hors d'un disque permanent est effacée à chaque redémarrage."""
+    return (bool(os.environ.get("RENDER")) and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3")
+            and not os.path.ismount(settings.DATA_DIR))
 
 
 def app(request):
@@ -18,6 +26,7 @@ def app(request):
     nav = match.url_name if match else ""
     return {
         "DEBUG": settings.DEBUG,
+        "EPHEMERAL_DB": ephemeral_db(),
         "CAMP": camp,
         "CAMP_LABEL": "Sites web" if camp == "site" else "Fidelino",
         "NAV": nav,

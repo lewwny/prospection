@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import traceback
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
@@ -25,6 +26,22 @@ from . import backups, services
 from .models import AppSettings, Hunt, Prospect
 
 RECHECK_DAYS = 30  # un site vérifié il y a moins de 30 jours n'est pas re-vérifié
+KEEP_AWAKE_SECONDS = 240
+
+
+def _keep_awake(stop: threading.Event) -> None:
+    """Offre gratuite de Render : l'appli s'endort après 15 minutes sans visite, même au milieu d'une chasse.
+
+    Pendant la chasse, on la « visite » toutes les 4 minutes par son adresse publique.
+    """
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url:
+        return
+    while not stop.wait(KEEP_AWAKE_SECONDS):
+        try:
+            urllib.request.urlopen(url + "/healthz", timeout=20).close()
+        except Exception:  # noqa: BLE001 - un réveil raté n'arrête pas la chasse
+            pass
 
 
 def start(kind: str, params: dict, run_now: bool = False) -> Hunt:
@@ -182,6 +199,8 @@ def run(hunt_id: int) -> None:
     old_err = sys.stderr
     writer = _LogWriter(h, old_err if settings.DEBUG else None)
     sys.stderr = writer
+    awake = threading.Event()
+    threading.Thread(target=_keep_awake, args=(awake,), daemon=True).start()
     try:
         if h.kind == "check":
             counts = check_sites(h)
@@ -201,6 +220,7 @@ def run(hunt_id: int) -> None:
         h.log += traceback.format_exc()[-3000:]
         h.status = "failed"
     finally:
+        awake.set()
         sys.stderr = old_err
         h.finished_at = timezone.now()
         h.save()

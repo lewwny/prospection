@@ -79,11 +79,19 @@ def backup_if_due(hours: int = 20) -> Path | None:
     return None
 
 
-def snapshot() -> Path | None:
-    """Copie à jour de la base dans un fichier temporaire (pour la télécharger)."""
-    if not is_sqlite():
-        return None
-    with tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False) as f:
+def snapshot() -> Path:
+    """Copie à jour de la base dans un fichier temporaire, pour la télécharger.
+
+    SQLite : le fichier de la base lui-même. PostgreSQL (Neon…) : un export JSON de toutes tes données,
+    à recharger dans une base neuve avec « python manage.py loaddata fichier.json ».
+    """
+    with tempfile.NamedTemporaryFile(suffix=".sqlite3" if is_sqlite() else ".json", delete=False) as f:
         dest = Path(f.name)  # un fichier vide est une base SQLite vide : la copie s'y écrit
-    _copy(dest)
+    if is_sqlite():
+        _copy(dest)
+    else:
+        from django.core.management import call_command
+
+        call_command("dumpdata", "crm", "auth.user", natural_foreign=True, natural_primary=True,
+                     output=str(dest), verbosity=0)
     return dest

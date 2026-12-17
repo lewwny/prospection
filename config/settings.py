@@ -117,8 +117,11 @@ def _database(url: str) -> dict:
             "PASSWORD": unquote(u.password or ""),
             "HOST": u.hostname or "",
             "PORT": str(u.port or ""),
-            "CONN_MAX_AGE": 60,
+            # Connexions courtes par défaut : une base gratuite (Neon) se met en veille quand personne ne s'en sert
+            "CONN_MAX_AGE": int(env("DB_CONN_MAX_AGE", "0") or 0),
             "CONN_HEALTH_CHECKS": True,
+            # Compatible avec les « poolers » (PgBouncer de Neon, Supabase…) : pas de curseurs côté serveur
+            "DISABLE_SERVER_SIDE_CURSORS": True,
             # Neon, Supabase… donnent ?sslmode=require dans l'adresse : on le respecte
             "OPTIONS": {"sslmode": parse_qs(u.query).get("sslmode", [env("PGSSLMODE", "prefer")])[0]},
         }

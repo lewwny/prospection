@@ -1,7 +1,9 @@
 """Tests de l'appli : doublons, liste « ne plus contacter », suivi, écrans et connecteur Claude."""
 
 import json
+import os
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
@@ -231,27 +233,93 @@ class Backups(TransactionTestCase):
         import tempfile
         from pathlib import Path
 
+        from django.db import connection
         from django.test import override_settings
 
         from crm import backups
 
+        sqlite = connection.vendor == "sqlite"
         with tempfile.TemporaryDirectory() as d, override_settings(DATA_DIR=d):
-            self.client.get(reverse("today"))  # premier passage du jour : une copie
+            self.client.get(reverse("today"))  # premier passage du jour : une copie (SQLite)
             self.client.get(reverse("today"))  # pas deux le même jour
             files = list(backups.folder().glob("prospection-*.sqlite3.gz"))
-            self.assertEqual(len(files), 1)
-            copy = Path(d) / "copie.sqlite3"
-            copy.write_bytes(gzip.decompress(files[0].read_bytes()))
-            db = sqlite3.connect(copy)
-            tables = {t for (t,) in db.execute("select name from sqlite_master where type = 'table'")}
-            db.close()
-            self.assertIn("crm_prospect", tables)
-            self.assertContains(self.client.get(reverse("settings")), "dernière copie le")
+            self.assertEqual(len(files), 1 if sqlite else 0)  # PostgreSQL : c'est l'hébergeur qui sauvegarde
+            if sqlite:
+                copy = Path(d) / "copie.sqlite3"
+                copy.write_bytes(gzip.decompress(files[0].read_bytes()))
+                db = sqlite3.connect(copy)
+                tables = {t for (t,) in db.execute("select name from sqlite_master where type = 'table'")}
+                db.close()
+                self.assertIn("crm_prospect", tables)
+                self.assertContains(self.client.get(reverse("settings")), "dernière copie le")
+
         r = self.client.get(reverse("backup_download"))
         self.assertEqual(r.status_code, 200)
         self.assertIn("attachment", r["Content-Disposition"])
-        self.assertTrue(b"".join(r.streaming_content).startswith(b"SQLite format 3\x00"))
+        body = b"".join(r.streaming_content)
         r.close()
+        if sqlite:
+            self.assertTrue(body.startswith(b"SQLite format 3\x00"))
+        else:
+            models = {o["model"] for o in json.loads(body)}
+            self.assertTrue({"crm.prospect", "auth.user"} <= models)
+
+    def test_json_export_reloads(self):
+        """L'export JSON (celui des bases PostgreSQL) se recharge tel quel dans une base vide."""
+        from django.core.management import call_command
+
+        from crm import backups
+
+        with mock.patch.object(backups, "is_sqlite", return_value=False):
+            path = backups.snapshot()
+        try:
+            self.assertEqual(path.suffix, ".json")
+            Prospect.objects.all().delete()
+            User.objects.all().delete()
+            call_command("loaddata", str(path), verbosity=0)
+        finally:
+            path.unlink()
+        self.assertEqual(Prospect.objects.get().name, "Dupont Toitures")
+        self.assertTrue(User.objects.filter(username="moi").exists())
+
+
+class FreeHosting(TestCase):
+    """Garde-fous de l'offre gratuite de Render."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("moi", password="un-mot-de-passe-solide"))
+
+    def test_warns_when_database_is_temporary(self):
+        from django.db import connection
+
+        with mock.patch.dict(os.environ, {"RENDER": "true"}):
+            r = self.client.get(reverse("today"))
+        if connection.vendor == "sqlite":  # SQLite hors d'un disque permanent : effacée au redémarrage
+            self.assertContains(r, "base de données est temporaire")
+        else:
+            self.assertNotContains(r, "base de données est temporaire")
+        self.assertNotContains(self.client.get(reverse("today")), "base de données est temporaire")
+
+    def test_keeps_awake_during_hunt(self):
+        import threading
+
+        from crm import hunting
+
+        stop = threading.Event()
+        calls = []
+
+        def visit(url, timeout):
+            calls.append(url)
+            stop.set()
+            return mock.MagicMock()
+
+        with (mock.patch.dict(os.environ, {"RENDER_EXTERNAL_URL": "https://prospection-test.onrender.com"}),
+              mock.patch.object(hunting, "KEEP_AWAKE_SECONDS", 0.01),
+              mock.patch("crm.hunting.urllib.request.urlopen", side_effect=visit)):
+            hunting._keep_awake(stop)
+        self.assertEqual(calls, ["https://prospection-test.onrender.com/healthz"])
+        with mock.patch.dict(os.environ, {"RENDER_EXTERNAL_URL": ""}):
+            hunting._keep_awake(threading.Event())  # hors de Render : ne fait rien et rend la main
 
 
 class Hosting(TestCase):

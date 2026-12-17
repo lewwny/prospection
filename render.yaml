@@ -1,20 +1,19 @@
-# Déploiement en un clic sur Render (offre payante « Starter » : le disque garde ta base).
+# Mise en ligne sur Render, offre gratuite (voir docs/DEPLOIEMENT.md).
+# L'offre gratuite n'a pas de disque : la base de données est chez Neon (PostgreSQL gratuit),
+# son adresse est demandée à la création (DATABASE_URL). Pour passer en payant plus tard
+# (jamais endormi, chasses plus rapides) : dans Render, Settings → Instance Type → Starter.
 services:
   - type: web
     name: prospection
     runtime: docker
-    plan: starter
+    plan: free
     region: frankfurt
     healthCheckPath: /healthz
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: SECRET_KEY
         generateValue: true
-      - key: DATA_DIR
-        value: /data
+      - key: DATABASE_URL
+        sync: false
       - key: APP_USERNAME
         sync: false
       - key: APP_PASSWORD

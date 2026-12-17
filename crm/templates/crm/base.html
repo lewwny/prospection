@@ -30,6 +30,7 @@
 </header>
 {% endif %}
 <main class="wrap">
+{% if EPHEMERAL_DB %}<p class="msg error">Attention : ta base de données est temporaire, tout sera effacé au prochain redémarrage. Dans Render, ajoute la variable <b>DATABASE_URL</b> (base Neon gratuite, voir le guide de mise en ligne).</p>{% endif %}
 {% if messages %}<div class="flash">{% for m in messages %}<p class="msg {{ m.tags }}">{{ m }}</p>{% endfor %}</div>{% endif %}
 {% block content %}{% endblock %}
 </main>
