@@ -124,3 +124,39 @@ class Diversify(unittest.TestCase):
         out = diversify(recs, 10, 0.3)
         self.assertEqual(len(out), 10)
         self.assertLessEqual(sum(r["sec"] == "couvreur" for r in out[:6]), 3)
+
+
+class SireneIndex(unittest.TestCase):
+    """L'index SIRENE de la chasse RGE ne garde que la raison d'exclusion et les champs utiles."""
+
+    def test_index_precomputes_exclusion_and_fields(self):
+        from unittest import mock
+
+        from engine.hunts import _add_sirene
+        from engine.sources import sirene
+
+        siege = {"siret": "11111111100011", "etat_administratif": "A", "activite_principale": "43.22A",
+                 "adresse": "1 RUE DES LILAS 91000 EVRY", "code_postal": "91000", "libelle_commune": "EVRY"}
+        ok = {"siren": "111111111", "nom_complet": "DUPONT PLOMBERIE", "nom_raison_sociale": "DUPONT PLOMBERIE",
+              "etat_administratif": "A", "statut_diffusion": "O", "tranche_effectif_salarie": "01",
+              "nombre_etablissements_ouverts": 1, "nature_juridique": "5499", "date_creation": "2015-03-01",
+              "activite_principale": "43.22A", "siege": siege, "matching_etablissements": [],
+              "dirigeants": [{"type_dirigeant": "personne physique", "nom": "DUPONT", "prenoms": "JEAN",
+                              "qualite": "Gérant"}], "complements": {"est_rge": True}}
+        refuses = dict(ok, siren="222222222", opposition_diffusion_commerciale=True,
+                       siege=dict(siege, siret="22222222200022"))
+        with mock.patch.object(sirene, "_pages", lambda *a, **k: iter([ok, refuses])):
+            index = sirene.rge_index(["91"], 1)
+
+        why, fields = index["11111111100011"]
+        self.assertEqual(why, "")
+        self.assertEqual(fields["staff"], "1 à 2 salariés")
+        self.assertEqual(fields["naf"], "43.22A")
+        self.assertIn("Dupont", fields["boss"])
+        self.assertEqual(index["22222222200022"][1], {})
+        self.assertIn("oppose", index["22222222200022"][0])
+
+        rec = {"siret": "11111111100011", "src": ["rge"]}
+        _add_sirene(rec, fields)
+        self.assertIn("Dupont", rec["boss"])
+        self.assertEqual(rec["src"], ["rge", "sirene"])

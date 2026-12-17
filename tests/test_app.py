@@ -296,6 +296,27 @@ class Connector(TestCase):
         self.assertTrue(Hunt.objects.filter(kind="claude").exists())
         self.assertEqual(Prospect.objects.get(name="Nouvelle Entreprise").dept, "64")
 
+    def test_site_check_hunt(self):
+        """Claude peut lancer la re-vérification des sites ; les prospects vérifiés récemment sont sautés."""
+        from unittest import mock
+
+        services.upsert_record(rec(name="Martin Plomberie", legal="MARTIN PLOMBERIE", boss="Paul Martin",
+                                   siret="98765432100019", tel="06 11 22 33 44", email="martin.plomberie@gmail.com",
+                                   siteCheck=timezone.localdate().isoformat()))
+
+        def found_site(r, http):
+            r["web"] = "https://dupont-toitures.fr"
+            return "site"
+
+        with (mock.patch.dict("os.environ", {"HUNT_SYNC": "1"}),
+              mock.patch("crm.hunting.websites.check", side_effect=found_site) as check):
+            _, out = self.tool("start_hunt", kind="check")
+        self.assertEqual(out["status"], "done")
+        self.assertEqual(check.call_count, 1, Hunt.objects.get(pk=out["hunt_id"]).log)
+        self.p.refresh_from_db()
+        self.assertEqual((self.p.status, self.p.website), ("perdu", "https://dupont-toitures.fr"))
+        self.assertEqual(Prospect.objects.get(name="Martin Plomberie").status, "nouveau")
+
     def test_unknown_tool(self):
         r = self.call("tools/call", {"name": "nope", "arguments": {}})
         self.assertIn("error", r.json())

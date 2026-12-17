@@ -11,6 +11,7 @@ import sys
 from collections.abc import Iterator
 
 from .. import config, http
+from ..geo import dept_from_cp
 from ..text import clean_address, person_name, smart_title
 
 TRANCHES = {
@@ -97,29 +98,60 @@ def lookup(siret: str) -> tuple[dict | None, dict | None]:
 ALL_DEPTS = [f"{i:02d}" for i in range(1, 96) if i != 20] + ["2A", "2B", "971", "972", "973", "974", "976"]
 
 
-def rge_index(depts: list[str] | None = None, workers: int = 4) -> dict[str, tuple[dict, dict]]:
-    """SIRET -> (fiche entreprise, établissement) pour toutes les entreprises RGE actives.
+def rge_index(depts: list[str] | None = None, workers: int = 4) -> dict[str, tuple[str, dict]]:
+    """SIRET -> (raison d'exclusion, champs utiles) pour toutes les entreprises RGE actives.
 
     ~2 500 requêtes pour toute la France (≈ 8 min la première fois, puis cache disque 3 jours) :
     bien plus rapide que des milliers de recherches une par une, et permet de classer TOUS les candidats.
+    Chaque fiche est réduite dès sa lecture à ce dont la chasse se sert : l'index tient en peu de mémoire.
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    def one(dept: str) -> list[dict]:
+    def one(dept: str) -> list[tuple[str, str, dict]]:
+        rows: list[tuple[str, str, dict]] = []
         try:
-            return list(_pages("/search", {"est_rge": "true", "departement": dept, "etat_administratif": "A",
-                                           "limite_matching_etablissements": 20}, 400, f"RGE {dept}", quiet=True))
-        except Exception as e:  # noqa: BLE001
-            print(f"  ! SIRENE RGE {dept} : {e}", file=sys.stderr)
-            return []
-
-    out: dict[str, tuple[dict, dict]] = {}
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        for res in ex.map(one, depts or ALL_DEPTS):
-            for r in res:
+            for r in _pages("/search", {"est_rge": "true", "departement": dept, "etat_administratif": "A",
+                                        "limite_matching_etablissements": 20}, 400, f"RGE {dept}", quiet=True):
+                small = slim(r)
                 for e in (r.get("matching_etablissements") or []) + [r.get("siege") or {}]:
-                    if e.get("siret"):
-                        out.setdefault(e["siret"], (r, e))
+                    if not e.get("siret"):
+                        continue
+                    e = _pick(e, E_KEYS)
+                    why = exclusion(small, e)
+                    rows.append((e["siret"], why, {} if why else _pick(to_fields(small, e), INDEX_FIELDS)))
+        except Exception as ex:  # noqa: BLE001
+            print(f"  ! SIRENE RGE {dept} : {ex}", file=sys.stderr)
+        return rows
+
+    out: dict[str, tuple[str, dict]] = {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for rows in ex.map(one, depts or ALL_DEPTS):
+            for siret, why, fields in rows:
+                out.setdefault(siret, (why, fields))
+    return out
+
+
+# Champs SIRENE recopiés sur un prospect de la chasse RGE (le reste vient déjà de l'ADEME)
+INDEX_FIELDS = ("boss", "bossRole", "legal", "created", "staff", "staffCode", "individual", "nbEtab", "naf")
+R_KEYS = ("siren", "nom_complet", "nom_raison_sociale", "etat_administratif", "opposition_diffusion_commerciale",
+          "statut_diffusion", "tranche_effectif_salarie", "categorie_entreprise", "nombre_etablissements_ouverts",
+          "nature_juridique", "date_creation", "activite_principale")
+E_KEYS = ("siret", "etat_administratif", "activite_principale", "statut_diffusion_etablissement", "liste_enseignes",
+          "nom_commercial", "adresse", "code_postal", "libelle_commune", "latitude", "longitude", "date_creation")
+BOSS_KEYS = ("type_dirigeant", "nom", "prenoms", "qualite")
+
+
+def _pick(d: dict | None, keys: tuple[str, ...]) -> dict:
+    return {k: d[k] for k in keys if d and d.get(k) not in (None, "", [])}
+
+
+def slim(r: dict) -> dict:
+    """Copie réduite d'une fiche entreprise : seulement les champs dont le moteur se sert."""
+    out = _pick(r, R_KEYS)
+    out["siege"] = _pick(r.get("siege"), E_KEYS)
+    out["dirigeants"] = [_pick(d, BOSS_KEYS) for d in (r.get("dirigeants") or [])[:4]]
+    c = r.get("complements") or {}
+    out["complements"] = {k: c[k] for k in ("est_entrepreneur_individuel", "est_rge") if c.get(k)}
     return out
 
 
@@ -208,7 +240,7 @@ def to_fields(r: dict, e: dict | None) -> dict:
         "addr": street(e),
         "cp": e.get("code_postal") or "",
         "city": smart_title(e.get("libelle_commune") or ""),
-        "dept": (e.get("code_postal") or "")[:2],
+        "dept": dept_from_cp(e.get("code_postal")),
         "lat": _num(e.get("latitude")),
         "lon": _num(e.get("longitude")),
         "created": r.get("date_creation") or "",

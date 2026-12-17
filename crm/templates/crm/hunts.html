@@ -61,7 +61,7 @@
 
 <section class="card hunt-form">
   <h2>{% icon 'globe' 18 %} Re-vérifier les sites <small class="tag">Sites web</small></h2>
-  <p class="hint">Pour chaque prospect pas encore vérifié : devine ses noms de domaine possibles, regarde s'ils existent et ouvre la page. S'il a un site, il sort de tes listes.</p>
+  <p class="hint">Pour chaque prospect pas vérifié depuis 30 jours : devine ses noms de domaine possibles, regarde s'ils existent et ouvre la page. S'il a un site, il sort de tes listes.</p>
   <form method="post">
     {% csrf_token %}<input type="hidden" name="kind" value="check"><input type="hidden" name="limit" value="2000">
     <button class="btn block"{% if running %} disabled{% endif %}>Lancer la vérification</button>

@@ -213,9 +213,11 @@ TOOLS = [
         "title": "Lancer une chasse",
         "description": "Lance une chasse automatique dans les registres publics (quelques minutes) : rge = artisans "
                        "certifiés RGE sans site, toute la France ; sirene = praticiens et coachs récemment installés "
-                       "(départements requis) ; local = commerces autour de chez l'utilisateur (Fidelino).",
+                       "(départements requis) ; local = commerces autour de chez l'utilisateur (Fidelino) ; "
+                       "check = re-cherche un site non déclaré pour les prospects « site » pas vérifiés depuis 30 jours "
+                       "(ceux qui en ont un sortent des listes).",
         "inputSchema": _schema({
-            "kind": {"type": "string", "enum": ["rge", "sirene", "local"]},
+            "kind": {"type": "string", "enum": ["rge", "sirene", "local", "check"]},
             "limit": {"type": "integer", "minimum": 10, "maximum": 3000, "default": 300},
             "depts": {"type": "array", "items": {"type": "string"}},
             "sectors": {"type": "array", "items": {"type": "string"}},
@@ -636,11 +638,15 @@ def t_start_hunt(request, a):
     if Hunt.objects.filter(status__in=["queued", "running"]).exists():
         raise ToolError("Une chasse est déjà en cours : get_hunt pour suivre son avancement.")
     kind = a.get("kind")
-    if kind not in {"rge", "sirene", "local"}:
-        raise ToolError("kind : rge, sirene ou local.")
+    if kind not in {"rge", "sirene", "local", "check"}:
+        raise ToolError("kind : rge, sirene, local ou check.")
     if kind == "sirene" and not a.get("depts"):
         raise ToolError("Pour sirene, indique des départements (depts).")
-    params = {"limit": int(a.get("limit") or 300), "depts": a.get("depts") or [], "sectors": a.get("sectors") or []}
+    if kind == "check":
+        params = {"limit": int(a.get("limit") or 1000)}
+    else:
+        params = {"limit": int(a.get("limit") or 300), "depts": a.get("depts") or [],
+                  "sectors": a.get("sectors") or []}
     h = hunting.start(kind, params)
     return {"hunt_id": h.id, "status": h.status, "follow": "get_hunt", "app_url": _abs(request, reverse("hunt", args=[h.pk]))}
 

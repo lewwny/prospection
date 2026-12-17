@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 from .. import config, http
@@ -41,26 +42,30 @@ class RgeCompany:
     network: str = ""  # raison si l'entreprise fait partie d'un réseau / d'une franchise
 
 
-def fetch_rows(query: str = "*", progress: bool = True) -> list[dict]:
-    """Toutes les lignes RGE correspondant à `query` (syntaxe Lucene data-fair)."""
-    rows: list[dict] = []
+def fetch_rows(query: str = "*", progress: bool = True) -> Iterator[dict]:
+    """Toutes les lignes RGE correspondant à `query` (syntaxe Lucene data-fair), page par page :
+    on ne garde jamais les 150 000 lignes en mémoire en même temps."""
     url: str | None = config.RGE_API + "/lines"
     params: dict | None = {"size": 10000, "select": FIELDS, "qs": query}
-    page = 0
+    page = seen = 0
+    total = None
     while url:
         d = http.get_json(url, params, timeout=120, ttl_hours=72)
         page += 1
-        rows.extend(d.get("results", []))
+        total = d.get("total") or total
+        results = d.get("results", [])
+        seen += len(results)
         if progress:
-            print(f"  RGE : {len(rows)}/{d.get('total')} lignes", file=sys.stderr)
+            print(f"  RGE : {seen}/{total or '?'} lignes", file=sys.stderr)
         url = d.get("next")
         params = None  # le lien `next` contient déjà tout
+        del d
+        yield from results
         if page > 40:  # garde-fou
             break
-    return rows
 
 
-def group(rows: list[dict]) -> dict[str, RgeCompany]:
+def group(rows: Iterable[dict]) -> dict[str, RgeCompany]:
     comps: dict[str, RgeCompany] = {}
     for r in rows:
         siret = (r.get("siret") or "").replace(" ", "")

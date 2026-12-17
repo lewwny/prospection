@@ -138,7 +138,7 @@ def find_duplicate(siret="", phones=(), email="", name="", legal="", postcode=""
 # ------------------------------------------------------------------ import d'un enregistrement du moteur
 
 EXTRA_KEYS = ("rgeSince", "rgeUntil", "org", "cert", "staffCode", "individual", "nbEtab", "hasSign", "osm",
-              "etabCreated", "telKind", "maybeSite", "network", "batch")
+              "etabCreated", "telKind", "maybeSite", "domainFound", "siteCheck", "network", "batch")
 
 
 def record_fields(rec: dict) -> dict:

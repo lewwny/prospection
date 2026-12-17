@@ -46,6 +46,8 @@ Sauvegarde automatique chaque nuit, et une nouvelle chasse chaque lundi : tape `
 
 L'offre gratuite de Render ne convient pas : le serveur s'endort, et la base serait effacée à chaque redémarrage.
 
+**Mémoire** : l'appli seule utilise environ 120 Mo. Une chasse « Artisans RGE » en demande environ 250 Mo de plus pendant quelques minutes. Les 512 Mo de l'offre Starter suffisent donc, et l'appli ne lance jamais deux chasses en même temps. Le serveur de l'option A (4 Go) est large.
+
 ## Après la mise en ligne
 1. Connecte-toi, puis va dans **Réglages** : ton nom, ton téléphone, ta signature, tes prix, ta commune de départ pour Fidelino, et la date de ton premier mail de prospection.
 2. **Chasses** : lance « Artisans RGE sans site » (300 pour commencer), puis « Re-vérifier les sites ». En ligne, l'appli ouvre les pages trouvées pour confirmer.

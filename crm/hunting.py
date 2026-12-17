@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.utils import timezone
@@ -22,6 +22,8 @@ from engine import websites
 
 from . import services
 from .models import AppSettings, Hunt, Prospect
+
+RECHECK_DAYS = 30  # un site vérifié il y a moins de 30 jours n'est pas re-vérifié
 
 
 def start(kind: str, params: dict, run_now: bool = False) -> Hunt:
@@ -114,12 +116,21 @@ def import_records(records: list[dict], hunt: Hunt | None = None) -> dict[str, i
 def check_sites(h: Hunt) -> dict[str, int]:
     """Cherche un site non déclaré pour les prospects pas encore vérifiés (domaines devinés + DNS + page)."""
     limit = int((h.params or {}).get("limit") or 1000)
+    since = (date.today() - timedelta(days=RECHECK_DAYS)).isoformat()
     qs = (Prospect.objects.filter(camp="site", status="nouveau", web_checked=None)
-          .exclude(web_kind__in=["site", "probable"]).order_by("-score")[:limit])
-    todo = list(qs)
+          .exclude(web_kind__in=["site", "probable"]).order_by("-score"))
+    todo, recent = [], 0
+    for p in qs.iterator():
+        if (p.extra or {}).get("siteCheck", "") >= since:  # déjà vérifié récemment (chasse ou vérification)
+            recent += 1
+            continue
+        todo.append(p)
+        if len(todo) >= limit:
+            break
     http = engine_config.HTTP_VERIFY
     h.add_log(f"Recherche de sites non déclarés pour {len(todo)} prospects "
-              f"({'DNS + ouverture des pages' if http else 'DNS seulement'})…")
+              f"({'DNS + ouverture des pages' if http else 'DNS seulement'}). "
+              f"{recent} déjà vérifiés depuis moins de {RECHECK_DAYS} jours : on les saute.")
 
     def one(p: Prospect):
         rec = {"name": p.name, "legal": p.legal_name, "webKind": p.web_kind, "web": p.website,

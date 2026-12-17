@@ -111,8 +111,8 @@ def finalize(rec: dict, camp: str, batch: str, today: date | None = None) -> dic
     keep = ("id", "camp", "sec", "job", "name", "legal", "boss", "bossRole", "addr", "cp", "city", "dept", "lat",
             "lon", "dist", "tel", "tel2", "telE164", "telKind", "mob", "email", "emailKind", "web", "webKind", "fb",
             "ig", "hours", "siret", "naf", "created", "etabCreated", "staff", "staffCode", "individual", "nbEtab",
-            "hasSign", "osm", "rge", "rgeSince", "rgeUntil", "org", "cert", "maybeSite", "score", "grade", "why",
-            "warn", "src", "batch")
+            "hasSign", "osm", "rge", "rgeSince", "rgeUntil", "org", "cert", "maybeSite", "domainFound", "siteCheck",
+            "score", "grade", "why", "warn", "src", "batch")
     out = {k: rec[k] for k in keep if rec.get(k) not in (None, "", [], False)}
     if out.get("lat") is not None:
         out["lat"] = round(out["lat"], 5)
@@ -218,10 +218,11 @@ def sites_rge(limit: int = 300, filters: Filters | None = None, depts: list[str]
         if hit is None:
             unresolved.append(rec)
             continue
-        why = _apply_sirene(rec, *hit)
+        why, fields = hit
         if why:
             excluded[why] = excluded.get(why, 0) + 1
         else:
+            _add_sirene(rec, fields)
             kept.append(rec)
     # Les absents de l'index (fermés, ou pas encore marqués RGE chez SIRENE) : on vérifie les meilleurs un par un
     unresolved.sort(key=lambda r: r["_pre"], reverse=True)
@@ -264,6 +265,7 @@ def sites_rge(limit: int = 300, filters: Filters | None = None, depts: list[str]
                     rec["web"] = f"https://{dom}"
         if rec["webKind"] != "site":
             websites.check(rec, http_verify)
+        rec["siteCheck"] = date.today().isoformat()
         rec["_s"] = score_site(rec)[0]
 
     with ThreadPoolExecutor(max_workers=16) as ex:
@@ -302,17 +304,20 @@ def diversify(recs: list[dict], n: int, max_share: float, key: str = "sec") -> l
     return picked + rest[: n - len(picked)]
 
 
+def _add_sirene(rec: dict, fields: dict) -> None:
+    """Recopie sur un prospect les champs utiles de sa fiche SIRENE."""
+    for k in sirene.INDEX_FIELDS:
+        if fields.get(k) not in (None, ""):
+            rec[k] = fields[k]
+    rec["src"] = list(dict.fromkeys(rec.get("src", []) + ["sirene"]))
+
+
 def _apply_sirene(rec: dict, r: dict, e: dict | None) -> str:
     """Complète un prospect avec sa fiche SIRENE. Renvoie la raison d'exclusion ('' si on garde)."""
     why = sirene.exclusion(r, e)
-    if why:
-        return why
-    f = sirene.to_fields(r, e)
-    for k in ("boss", "bossRole", "legal", "created", "staff", "staffCode", "individual", "nbEtab", "naf"):
-        if f.get(k) not in (None, ""):
-            rec[k] = f[k]
-    rec["src"] = list(dict.fromkeys(rec.get("src", []) + ["sirene"]))
-    return ""
+    if not why:
+        _add_sirene(rec, sirene.to_fields(r, e))
+    return why
 
 
 def _sirene_check(pool: list[dict], camp: str, workers: int) -> list[dict]:
