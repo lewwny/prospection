@@ -10,8 +10,9 @@ Outil de prospection d'un développeur web freelance : sites vitrines (campagne 
 
 ## Architecture
 - `engine/` : moteur de chasse, **bibliothèque standard uniquement** (urllib). Sources : `sources/rge.py` (ADEME), `sources/sirene.py` (API Recherche d'entreprises), `sources/osm.py`. `hunts.py` orchestre (`sites_rge`, `sites_sirene`, `sites_osm`, `local`), `score.py` note les prospects, `websites.py` cherche les sites non déclarés, `http.py` gère le cache disque (dossier `PROSPECTION_OUT`).
-- `crm/` : appli Django 5.2. `models.py` (contraintes d'unicité siret / phone_e164 / email = anti-doublons), `services.py` (import sans doublon, suivi des appels et mails, quota anti-spam), `hunting.py` (chasses en sous-processus `manage.py run_hunt`), `writing.py` (modèles de textes et prompts), `mcp.py` (connecteur Claude, MCP en HTTP sans état), `views.py` + `templates/crm/` (htmx 2, pas de framework JS).
-- `config/settings.py` : tout par variables d'environnement (voir `.env.example`). SQLite par défaut dans `DATA_DIR`, PostgreSQL via `DATABASE_URL`.
+- `crm/` : appli Django 5.2. `models.py` (contraintes d'unicité siret / phone_e164 / email = anti-doublons), `services.py` (import sans doublon, suivi des appels et mails, quota anti-spam), `hunting.py` (chasses en sous-processus `manage.py run_hunt`), `writing.py` (modèles de textes et prompts), `mcp.py` (connecteur Claude, MCP en HTTP sans état), `backups.py` (copie quotidienne de la base SQLite par `VACUUM INTO`, téléchargement depuis les Réglages), `middleware.py` (`/healthz` répond avant ALLOWED_HOSTS, pour les sondes des hébergeurs), `views.py` + `templates/crm/` (htmx 2, pas de framework JS).
+- `config/settings.py` : tout par variables d'environnement (voir `.env.example`). SQLite par défaut dans `DATA_DIR`, PostgreSQL via `DATABASE_URL` (le `sslmode` de l'adresse est respecté). Chaque hôte d'`ALLOWED_HOSTS` devient une origine CSRF de confiance en HTTPS.
+- Mise en ligne : `render.yaml` (Render, offre Starter + disque, lien en un clic dans le README) ou `docker-compose.yml` + `Caddyfile` (VPS). Guide : `docs/DEPLOIEMENT.md`.
 
 ## Commandes
 ```bash

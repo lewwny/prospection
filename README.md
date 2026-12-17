@@ -35,7 +35,7 @@ En ligne de commande : `python manage.py hunt rge --limit 300` (aussi `sirene --
 
 ## Mettre en ligne (accès partout, et connecteur Claude)
 
-Voir **[docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)**. En bref : un petit serveur à ~4 €/mois avec `docker compose up -d`, ou Render en un clic.
+Voir **[docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)**. En bref : Render, tout depuis ton téléphone ([lien de mise en ligne](https://render.com/deploy?repo=https://github.com/lewwny/prospection), ~7 $/mois), ou un petit serveur à ~4 €/mois avec `docker compose up -d`.
 
 ## Le reste de la doc
 

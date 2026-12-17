@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -216,6 +216,54 @@ class Screens(TestCase):
         self.client.post(reverse("stop", args=[self.p.pk]), {"reason": "Pas une cible"})
         self.p.refresh_from_db()
         self.assertEqual(self.p.status, "stop")
+
+
+class Backups(TransactionTestCase):
+    """Sans transaction autour du test : la copie de la base ne peut pas se faire au milieu d'une transaction."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("moi", password="un-mot-de-passe-solide"))
+        services.upsert_record(rec())
+
+    def test_daily_backup_and_download(self):
+        import sqlite3
+        import tempfile
+
+        from django.test import override_settings
+
+        from crm import backups
+
+        with tempfile.TemporaryDirectory() as d, override_settings(DATA_DIR=d):
+            self.client.get(reverse("today"))  # premier passage du jour : une copie
+            self.client.get(reverse("today"))  # pas deux le même jour
+            files = list(backups.folder().glob("prospection-*.sqlite3"))
+            self.assertEqual(len(files), 1)
+            db = sqlite3.connect(files[0])
+            tables = {t for (t,) in db.execute("select name from sqlite_master where type = 'table'")}
+            db.close()
+            self.assertIn("crm_prospect", tables)
+            self.assertContains(self.client.get(reverse("settings")), "dernière copie le")
+        r = self.client.get(reverse("backup_download"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("attachment", r["Content-Disposition"])
+        self.assertTrue(b"".join(r.streaming_content).startswith(b"SQLite format 3\x00"))
+        r.close()
+
+
+class Hosting(TestCase):
+    def test_healthz_answers_internal_probes(self):
+        """Les sondes de l'hébergeur passent par une adresse interne : /healthz répond quand même."""
+        r = self.client.get("/healthz", HTTP_HOST="10.0.0.5:10000")
+        self.assertEqual((r.status_code, r.json()), (200, {"ok": True}))
+        with self.assertLogs("django.security.DisallowedHost", level="ERROR"):
+            self.assertEqual(self.client.get("/", HTTP_HOST="10.0.0.5:10000").status_code, 400)
+
+    def test_database_url_keeps_sslmode(self):
+        from config.settings import _database
+
+        db = _database("postgresql://moi:secret@db.example.com:5432/prospection?sslmode=require")
+        self.assertEqual((db["HOST"], db["PORT"], db["NAME"], db["USER"], db["OPTIONS"]["sslmode"]),
+                         ("db.example.com", "5432", "prospection", "moi", "require"))
 
 
 class Connector(TestCase):

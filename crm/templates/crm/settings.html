@@ -83,6 +83,8 @@
   <h2>{% icon 'download' 18 %} Données</h2>
   <p>{{ counts.site|intcomma }} prospects sites web · {{ counts.fid|intcomma }} prospects Fidelino</p>
   <p class="links-row"><a href="{% url 'export' %}?camp=site">Exporter sites web (CSV)</a><a href="{% url 'export' %}?camp=fid">Exporter Fidelino (CSV)</a><a href="{% url 'admin:index' %}">Administration</a></p>
+  {% if sqlite %}<a class="btn ghost block" href="{% url 'backup_download' %}">{% icon 'download' 18 %} Télécharger une sauvegarde de la base</a>
+  <p class="hint">L'appli copie ta base chaque jour où elle sert, sur le serveur (14 copies gardées){% if last_backup %}, dernière copie le {{ last_backup|date:"j F à H:i" }}{% endif %}. Télécharge-en une de temps en temps pour l'avoir aussi chez toi.</p>{% endif %}
   <p class="hint">Sources : base SIRENE (INSEE), annuaire des entreprises (data.gouv.fr), annuaire RGE (ADEME), OpenStreetMap. Les entreprises opposées à la prospection sont exclues d'office.</p>
 </section>
 

@@ -41,6 +41,7 @@ urlpatterns = [
     path("mcp/<str:token>/", mcp.endpoint, name="mcp_token"),
     path("mcp/", mcp.endpoint, name="mcp"),
     # Technique
+    path("reglages/sauvegarde/", views.backup_download, name="backup_download"),
     path("healthz", views.healthz, name="healthz"),
     path("manifest.webmanifest", views.manifest, name="manifest"),
     path("sw.js", views.service_worker, name="sw"),

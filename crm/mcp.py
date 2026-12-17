@@ -23,7 +23,7 @@ from engine.contacts import classify_url, is_generic
 from engine.geo import dept_from_cp
 from engine.sectors import BY_KEY
 
-from . import hunting, services, writing
+from . import backups, hunting, services, writing
 from .france import dept_name
 from .models import (
     CLOSED_STATUSES,
@@ -711,6 +711,7 @@ def handle_message(request: HttpRequest, msg: dict) -> dict | None:
         fn = HANDLERS.get(name)
         if not fn:
             return _error(mid, -32602, f"Outil inconnu : {name}")
+        backups.backup_if_due()  # Claude modifie aussi la base : copie du jour si pas encore faite
         try:
             data = fn(request, args)
             res = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}],

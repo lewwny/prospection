@@ -20,7 +20,7 @@ from engine import config as engine_config
 from engine import hunts as engine_hunts
 from engine import websites
 
-from . import services
+from . import backups, services
 from .models import AppSettings, Hunt, Prospect
 
 RECHECK_DAYS = 30  # un site vérifié il y a moins de 30 jours n'est pas re-vérifié
@@ -170,6 +170,7 @@ def check_sites(h: Hunt) -> dict[str, int]:
 
 def run(hunt_id: int) -> None:
     h = Hunt.objects.get(pk=hunt_id)
+    backups.backup_if_due()
     h.status, h.started_at = "running", timezone.now()
     h.add_log("Démarrage…")
     h.save()

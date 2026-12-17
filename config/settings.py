@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -35,7 +35,10 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 if env("RENDER_EXTERNAL_HOSTNAME"):
     ALLOWED_HOSTS.append(env("RENDER_EXTERNAL_HOSTNAME"))
-    CSRF_TRUSTED_ORIGINS.append("https://" + env("RENDER_EXTERNAL_HOSTNAME"))
+# Chaque domaine autorisé est aussi une origine de confiance en HTTPS : une seule variable à remplir
+CSRF_TRUSTED_ORIGINS += [f"https://{h}" for h in ALLOWED_HOSTS
+                         if h not in ("localhost", "127.0.0.1", "[::1]") and not h.startswith((".", "*"))
+                         and f"https://{h}" not in CSRF_TRUSTED_ORIGINS]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,6 +52,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "crm.middleware.HealthCheck",  # en premier : les sondes de l'hébergeur passent par une adresse interne
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -115,7 +119,8 @@ def _database(url: str) -> dict:
             "PORT": str(u.port or ""),
             "CONN_MAX_AGE": 60,
             "CONN_HEALTH_CHECKS": True,
-            "OPTIONS": {"sslmode": env("PGSSLMODE", "prefer")},
+            # Neon, Supabase… donnent ?sslmode=require dans l'adresse : on le respecte
+            "OPTIONS": {"sslmode": parse_qs(u.query).get("sslmode", [env("PGSSLMODE", "prefer")])[0]},
         }
     raise RuntimeError(f"DATABASE_URL non pris en charge : {u.scheme}")
 

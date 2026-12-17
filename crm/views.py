@@ -8,11 +8,12 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Q, Sum
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import FileResponse, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -23,7 +24,7 @@ from django.views.decorators.http import require_POST
 from engine.geo import dept_from_cp
 from engine.sectors import BY_KEY, camp_sectors
 
-from . import hunting, services, writing
+from . import backups, hunting, services, writing
 from .france import DEPTS, dept_name
 from .models import (
     CLOSED_STATUSES,
@@ -120,6 +121,7 @@ def switch_camp(request, camp: str):
 @login_required
 @never_cache
 def today(request):
+    backups.backup_if_due()  # une copie de la base par jour, au premier passage
     camp = camp_of(request)
     cfg = AppSettings.get().merged
     t = timezone.localdate()
@@ -775,7 +777,20 @@ def settings_view(request):
         "camp": camp_of(request), "cfg": s.merged, "blacklist": BlacklistEntry.objects.all()[:200],
         "bl_count": BlacklistEntry.objects.count(), "counts": {
             "site": Prospect.objects.filter(camp="site").count(), "fid": Prospect.objects.filter(camp="fid").count()},
+        "sqlite": settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"), "last_backup": backups.latest(),
     })
+
+
+@login_required
+def backup_download(request):
+    """Copie complète de la base, à garder sur ton téléphone ou ton drive."""
+    path = backups.snapshot()
+    if path is None:
+        messages.error(request, "Ta base est sur PostgreSQL : utilise les sauvegardes de ton hébergeur.")
+        return redirect("settings")
+    f = path.open("rb")
+    path.unlink()  # le fichier reste lisible tant qu'il est ouvert, puis disparaît
+    return FileResponse(f, as_attachment=True, filename=f"prospection-{timezone.localdate()}.sqlite3")
 
 
 @login_required
