@@ -5,6 +5,8 @@ Avec PostgreSQL (DATABASE_URL), ce sont les sauvegardes de l'hébergeur qui comp
 
 from __future__ import annotations
 
+import gzip
+import shutil
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -35,22 +37,34 @@ def _copy(dest: Path) -> None:
         c.execute("VACUUM INTO %s", [str(dest)])
 
 
+def _files() -> list[Path]:
+    """Sauvegardes du plus ancienne à la plus récente (le nom commence par la date)."""
+    return sorted(folder().glob("prospection-*.sqlite3*"))
+
+
 def make_backup(keep: int = KEEP) -> Path | None:
-    """Copie la base dans DATA_DIR/backups et ne garde que les `keep` plus récentes."""
+    """Copie compressée de la base dans DATA_DIR/backups ; ne garde que les `keep` plus récentes."""
     if not is_sqlite():
         return None
     d = folder()
     d.mkdir(parents=True, exist_ok=True)
-    dest = d / f"prospection-{datetime.now():%Y-%m-%d-%H%M%S}.sqlite3"
-    _copy(dest)
-    for old in sorted(d.glob("prospection-*.sqlite3"))[:-keep]:
+    dest = d / f"prospection-{datetime.now():%Y-%m-%d-%H%M%S}.sqlite3.gz"
+    tmp = d / "en-cours.sqlite3"
+    tmp.unlink(missing_ok=True)
+    try:
+        _copy(tmp)
+        with tmp.open("rb") as src, gzip.open(dest, "wb", compresslevel=6) as out:
+            shutil.copyfileobj(src, out, 1 << 20)  # environ 4 fois plus petit
+    finally:
+        tmp.unlink(missing_ok=True)
+    for old in _files()[:-keep]:
         old.unlink()
     return dest
 
 
 def latest() -> datetime | None:
     """Date de la dernière sauvegarde automatique."""
-    files = sorted(folder().glob("prospection-*.sqlite3")) if is_sqlite() else []
+    files = _files() if is_sqlite() else []
     return datetime.fromtimestamp(files[-1].stat().st_mtime) if files else None
 
 

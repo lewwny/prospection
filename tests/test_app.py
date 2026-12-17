@@ -226,8 +226,10 @@ class Backups(TransactionTestCase):
         services.upsert_record(rec())
 
     def test_daily_backup_and_download(self):
+        import gzip
         import sqlite3
         import tempfile
+        from pathlib import Path
 
         from django.test import override_settings
 
@@ -236,9 +238,11 @@ class Backups(TransactionTestCase):
         with tempfile.TemporaryDirectory() as d, override_settings(DATA_DIR=d):
             self.client.get(reverse("today"))  # premier passage du jour : une copie
             self.client.get(reverse("today"))  # pas deux le même jour
-            files = list(backups.folder().glob("prospection-*.sqlite3"))
+            files = list(backups.folder().glob("prospection-*.sqlite3.gz"))
             self.assertEqual(len(files), 1)
-            db = sqlite3.connect(files[0])
+            copy = Path(d) / "copie.sqlite3"
+            copy.write_bytes(gzip.decompress(files[0].read_bytes()))
+            db = sqlite3.connect(copy)
             tables = {t for (t,) in db.execute("select name from sqlite_master where type = 'table'")}
             db.close()
             self.assertIn("crm_prospect", tables)

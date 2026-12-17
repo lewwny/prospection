@@ -160,3 +160,34 @@ class SireneIndex(unittest.TestCase):
         _add_sirene(rec, fields)
         self.assertIn("Dupont", rec["boss"])
         self.assertEqual(rec["src"], ["rge", "sirene"])
+
+
+class Cache(unittest.TestCase):
+    """Cache disque du moteur : compressé, compatible avec l'ancien format, purgé quand il vieillit."""
+
+    def test_roundtrip_legacy_and_purge(self):
+        import json
+        import os
+        import tempfile
+        import time
+        from pathlib import Path
+        from unittest import mock
+
+        from engine import config, http
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(config, "CACHE", Path(d)):
+            http._cache_put("https://exemple.fr/a", {"n": 1, "nom": "Électricien"})
+            self.assertEqual(http._cache_get("https://exemple.fr/a", 1), {"n": 1, "nom": "Électricien"})
+            self.assertTrue(http._cache_path("https://exemple.fr/a").name.endswith(".json.gz"))
+
+            legacy = http._cache_path("https://exemple.fr/b").with_suffix("")
+            legacy.parent.mkdir(parents=True, exist_ok=True)
+            legacy.write_text(json.dumps({"ancien": True}), "utf-8")
+            self.assertEqual(http._cache_get("https://exemple.fr/b", 1), {"ancien": True})
+
+            old = time.time() - 10 * 86400
+            os.utime(legacy, (old, old))
+            self.assertIsNone(http._cache_get("https://exemple.fr/b", 72))  # périmé
+            self.assertEqual(http.purge_cache(8), 1)
+            self.assertFalse(legacy.exists())
+            self.assertIsNotNone(http._cache_get("https://exemple.fr/a", 1))  # le récent reste

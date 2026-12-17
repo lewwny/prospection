@@ -17,6 +17,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from engine import config as engine_config
+from engine import http as engine_http
 from engine import hunts as engine_hunts
 from engine import websites
 
@@ -171,6 +172,10 @@ def check_sites(h: Hunt) -> dict[str, int]:
 def run(hunt_id: int) -> None:
     h = Hunt.objects.get(pk=hunt_id)
     backups.backup_if_due()
+    try:
+        engine_http.purge_cache()  # le cache du moteur ne remplit jamais le disque
+    except Exception:  # noqa: BLE001
+        pass
     h.status, h.started_at = "running", timezone.now()
     h.add_log("Démarrage…")
     h.save()

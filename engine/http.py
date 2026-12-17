@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import random
@@ -48,31 +49,57 @@ _RATES = {"recherche-entreprises.api.gouv.fr": config.SIRENE_RATE}
 
 
 def _cache_path(key: str):
+    """Fichier de cache d'une requête : JSON compressé (dix fois plus petit), rangé par préfixe."""
     h = hashlib.sha1(key.encode("utf-8")).hexdigest()
-    return config.CACHE / h[:2] / f"{h}.json"
+    return config.CACHE / h[:2] / f"{h}.json.gz"
 
 
 def _cache_get(key: str, ttl_hours: float):
     if ttl_hours <= 0:
         return None
-    p = _cache_path(key)
-    try:
-        if time.time() - p.stat().st_mtime > ttl_hours * 3600:
+    gz = _cache_path(key)
+    for p in (gz, gz.with_suffix("")):  # format compressé, puis l'ancien format .json
+        try:
+            if time.time() - p.stat().st_mtime > ttl_hours * 3600:
+                return None
+            raw = p.read_bytes()
+            return json.loads(gzip.decompress(raw) if p.suffix == ".gz" else raw)
+        except FileNotFoundError:
+            continue
+        except Exception:  # noqa: BLE001 - un fichier de cache abîmé vaut une absence de cache
             return None
-        return json.loads(p.read_text("utf-8"))
-    except (OSError, ValueError):
-        return None
+    return None
 
 
 def _cache_put(key: str, value: Any) -> None:
     p = _cache_path(key)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(value, ensure_ascii=False), "utf-8")
+        tmp = p.with_name(f"{p.name}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(gzip.compress(json.dumps(value, ensure_ascii=False).encode("utf-8"), compresslevel=6))
         tmp.replace(p)
+        p.with_suffix("").unlink(missing_ok=True)  # l'ancien fichier non compressé, s'il existe
     except OSError:
         pass
+
+
+def purge_cache(max_age_days: float = 8) -> int:
+    """Efface les fichiers du cache plus vieux que `max_age_days` jours : le disque ne se remplit jamais.
+
+    Au-delà d'une semaine, presque tout est périmé (registres : 3 à 7 jours) ; le reste se re-télécharge vite.
+    """
+    if not config.CACHE.exists():
+        return 0
+    limit = time.time() - max_age_days * 86400
+    n = 0
+    for p in config.CACHE.rglob("*"):
+        try:
+            if p.is_file() and p.stat().st_mtime < limit:
+                p.unlink()
+                n += 1
+        except OSError:
+            pass
+    return n
 
 
 def build_url(url: str, params: dict | None = None) -> str:
