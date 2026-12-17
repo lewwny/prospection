@@ -350,7 +350,7 @@ def _sirene_check(pool: list[dict], camp: str, workers: int) -> list[dict]:
 def sites_sirene(depts: list[str], sector_keys: list[str], limit: int = 150, max_months: int = 18,
                  filters: Filters | None = None, batch: str = "") -> list[dict]:
     """Praticiens / coachs installés depuis moins de `max_months` mois : ils construisent leur clientèle.
-    Les contacts sont à trouver dans l'app (bouton « Trouver les contacts »)."""
+    Les registres ne donnent pas leurs contacts : Claude les cherche (bouton « Vérifier site et contacts »)."""
     from .score import months_since
 
     filters = filters or Filters()
