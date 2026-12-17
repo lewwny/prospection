@@ -206,6 +206,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: colu
 .quick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 12px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; min-width: 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: .76rem; font-weight: 600; box-shadow: var(--shadow); }
 .q .ic { color: var(--accent); }
+.q span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .quick { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } }
 .q.call { background: var(--ok); border-color: var(--ok); color: #fff; }
 .q.call .ic { color: #fff; }
 .verify { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
