@@ -74,7 +74,7 @@
       else { copy(url); }
       return;
     }
-    if (el.hasAttribute("data-close")) { e.preventDefault(); closeSheet(true); return; }
+    if (el.hasAttribute("data-close")) { e.preventDefault(); closeSheet(); return; }
     if (el.hasAttribute("data-ask-url")) {
       var site = window.prompt("Adresse de son site (facultatif) :", "");
       if (site === null) { e.preventDefault(); e.stopPropagation(); return; }
@@ -106,10 +106,9 @@
   var sheet = document.getElementById("callsheet");
   var current = null;
 
-  function closeSheet(later) {
+  function closeSheet() {
     if (sheet && sheet.open) sheet.close();
-    if (!later) { try { localStorage.removeItem("pendingCall"); } catch (e) {} }
-    else { try { localStorage.removeItem("pendingCall"); } catch (e) {} }
+    try { localStorage.removeItem("pendingCall"); } catch (e) { /* rien */ }
   }
 
   function checkPendingCall() {
@@ -137,7 +136,7 @@
     document.addEventListener("visibilitychange", checkPendingCall);
     window.addEventListener("pageshow", function () { setTimeout(checkPendingCall, 300); });
     window.addEventListener("focus", function () { setTimeout(checkPendingCall, 300); });
-    sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(true); });
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
     sheet.querySelector("form").addEventListener("submit", function (e) {
       e.preventDefault();
       if (!current) { closeSheet(); return; }

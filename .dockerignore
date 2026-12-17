@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+out
+var
+data
+staticfiles
+*.sqlite3
+*.csv
+.env
+.env.*
