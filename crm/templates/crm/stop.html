@@ -1,0 +1,15 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Ne plus contacter — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>Ne plus contacter {{ p.name }} ?</h1>
+<p>Son SIRET, ses numéros et son email vont dans ta liste « ne plus contacter » : aucune chasse ne le fera revenir. Tu pourras l'en retirer dans les réglages.</p>
+<form method="post" class="stack card">
+  {% csrf_token %}
+  <label>Raison (facultatif)
+    <select name="reason"><option value="">—</option><option>A demandé à ne plus être contacté</option><option>Pas une cible</option><option>Entreprise fermée</option><option>Déjà client ailleurs</option><option>Autre</option></select>
+  </label>
+  <button class="btn danger block">{% icon 'ban' 18 %} Ne plus jamais le contacter</button>
+  <a class="btn ghost block" href="{{ p.get_absolute_url }}">Annuler</a>
+</form>
+{% endblock %}

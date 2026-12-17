@@ -1,0 +1,94 @@
+{% extends "crm/base.html" %}{% load crm_tags humanize %}
+{% block title %}Chasses — Prospection{% endblock %}
+{% block content %}
+<h1>Chasses</h1>
+<p class="sub">L'appli fouille les registres officiels (INSEE, ADEME, cartes), vérifie chaque entreprise et ne garde que les meilleurs prospects, sans jamais créer de doublon.</p>
+
+{% if running %}
+<a class="banner" href="{% url 'hunt' running.pk %}">{% icon 'search' 18 %}<span>Chasse en cours : {{ running.progress|truncatechars:70 }}</span>{% icon 'next' 18 %}</a>
+{% endif %}
+
+<section class="card hunt-form">
+  <h2>{% icon 'shield' 18 %} Artisans RGE sans site <small class="tag">Sites web · toute la France</small></h2>
+  <p class="hint">Les artisans certifiés RGE (État + ADEME) : entreprises actives et sérieuses, avec portable et email, sans site internet. Les meilleurs prospects pour un site vitrine.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="kind" value="rge">
+    <div class="grid2">
+      <label>Combien
+        <select name="limit"><option>100</option><option selected>300</option><option>1000</option><option>3000</option></select>
+      </label>
+      <label>Départements <input name="depts" placeholder="Tous (ou ex. 33, 24, 47)"></label>
+    </div>
+    <button class="btn primary block"{% if running %} disabled{% endif %}>Lancer</button>
+  </form>
+</section>
+
+<section class="card hunt-form">
+  <h2>{% icon 'user' 18 %} Praticiens et coachs récemment installés <small class="tag">Sites web</small></h2>
+  <p class="hint">Ostéos, naturopathes, sophrologues, psys, coachs… installés depuis moins de 18 mois : ils cherchent des clients et n'ont souvent pas encore de site.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="kind" value="sirene">
+    <label>Départements <input name="depts" placeholder="ex. 75, 92, 69" required></label>
+    <fieldset class="checks">
+      {% for k, label in site_sectors %}<label class="check"><input type="checkbox" name="sectors" value="{{ k }}"{% if k == 'therapeute' or k == 'coach' %} checked{% endif %}> {{ label }}</label>{% endfor %}
+    </fieldset>
+    <div class="grid2">
+      <label>Installés depuis
+        <select name="months"><option value="6">6 mois</option><option value="12">1 an</option><option value="18" selected>18 mois</option><option value="24">2 ans</option></select>
+      </label>
+      <label>Combien <select name="limit"><option>100</option><option selected>200</option><option>500</option></select></label>
+    </div>
+    <button class="btn primary block"{% if running %} disabled{% endif %}>Lancer</button>
+  </form>
+</section>
+
+<section class="card hunt-form">
+  <h2>{% icon 'store' 18 %} Commerces autour de chez moi <small class="tag fid">Fidelino</small></h2>
+  {% if cfg.home.lat %}
+  <p class="hint">Boulangeries, cafés, restos, coiffeurs, instituts… autour de {{ cfg.home.name }}, classés par intérêt pour une carte de fidélité et par distance.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="kind" value="local">
+    <label>Rayon
+      <select name="radius"><option value="5">5 km</option><option value="10">10 km</option><option value="15" selected>15 km</option><option value="20">20 km</option><option value="30">30 km</option></select>
+    </label>
+    <button class="btn primary block"{% if running %} disabled{% endif %}>Lancer</button>
+  </form>
+  {% else %}
+  <p class="hint">Indique d'abord ta commune de départ.</p>
+  <a class="btn block" href="{% url 'settings' %}#depart">{% icon 'map' 18 %} Régler mon point de départ</a>
+  {% endif %}
+</section>
+
+<section class="card hunt-form">
+  <h2>{% icon 'globe' 18 %} Re-vérifier les sites <small class="tag">Sites web</small></h2>
+  <p class="hint">Pour chaque prospect pas encore vérifié : devine ses noms de domaine possibles, regarde s'ils existent et ouvre la page. S'il a un site, il sort de tes listes.</p>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="kind" value="check"><input type="hidden" name="limit" value="2000">
+    <button class="btn block"{% if running %} disabled{% endif %}>Lancer la vérification</button>
+  </form>
+</section>
+
+<details class="card hunt-form">
+  <summary><b>Plus de sources</b></summary>
+  <h3>Artisans repérés sur la carte OpenStreetMap</h3>
+  <p class="hint">Complément : des artisans présents sur la carte, sans site. Le service est parfois saturé.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="kind" value="osm">
+    <label>Départements <input name="depts" placeholder="ex. 33" required></label>
+    <label>Combien <select name="limit"><option>100</option><option selected>200</option></select></label>
+    <button class="btn block"{% if running %} disabled{% endif %}>Lancer</button>
+  </form>
+  <p class="hint">Et dans Claude : « trouve-moi 30 [métier] sans site à [ville] et ajoute-les à Prospection ».</p>
+</details>
+
+<h2 class="sec">Historique</h2>
+{% for h in hunts %}
+<a class="row hunt-row" href="{% url 'hunt' h.pk %}">
+  <span class="row-text">
+    <strong>{{ h.get_kind_display }}</strong>
+    <span class="sub">{{ h.created_at|date:"d/m/Y H:i" }} · {% if h.status == 'done' %}{{ h.created }} nouveau{{ h.created|pluralize:"x" }}{% if h.updated %}, {{ h.updated }} complété{{ h.updated|pluralize }}{% endif %}{% else %}{{ h.get_status_display }}{% endif %}</span>
+  </span>
+  <span class="chip hs-{{ h.status }}">{{ h.get_status_display }}</span>
+</a>
+{% empty %}<p class="empty">Aucune chasse pour l'instant.</p>{% endfor %}
+{% endblock %}

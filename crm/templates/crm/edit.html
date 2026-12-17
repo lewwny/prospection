@@ -1,0 +1,25 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Modifier — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>Modifier la fiche</h1>
+{% if errors.dup %}<p class="msg error">Doublon : ce numéro ou cet email appartient déjà à <a href="{{ errors.dup.get_absolute_url }}">{{ errors.dup.name }}</a>.</p>{% endif %}
+<form method="post" class="stack card">
+  {% csrf_token %}
+  <label>Nom affiché <input name="name" value="{{ p.name }}" required></label>
+  <label>Dirigeant <input name="boss" value="{{ p.boss }}" autocomplete="off"></label>
+  <label>Téléphone {% if errors.phone %}<em class="err">{{ errors.phone }}</em>{% endif %}<input name="phone" type="tel" value="{{ request.POST.phone|default:p.phone }}"></label>
+  <label>Autre téléphone <input name="phone2" type="tel" value="{{ p.phone2 }}"></label>
+  <label>Email {% if errors.email %}<em class="err">{{ errors.email }}</em>{% endif %}<input name="email" type="email" value="{{ request.POST.email|default:p.email }}" autocapitalize="none"></label>
+  <label>Site internet <input name="website" value="{{ p.website }}" inputmode="url" autocapitalize="none"></label>
+  <label>Présence web
+    <select name="web_kind">{% for k, label in web_kinds %}<option value="{{ k }}"{% if p.web_kind == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <label class="check"><input type="checkbox" name="web_checked" value="1"{% if p.web_checked %} checked{% endif %}> J'ai vérifié sa présence web</label>
+  <label>Page Facebook <input name="facebook" value="{{ p.facebook }}" placeholder="https://facebook.com/…" autocapitalize="none"></label>
+  <label>Instagram <input name="instagram" value="{{ p.instagram }}" placeholder="https://instagram.com/…" autocapitalize="none"></label>
+  <label>Avis Google <input name="rating" value="{{ p.rating }}" placeholder="4,8/5 (37 avis)"></label>
+  <label>Horaires <input name="hours" value="{{ p.hours }}"></label>
+  <button class="btn primary block">Enregistrer</button>
+</form>
+{% endblock %}

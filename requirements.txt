@@ -1,0 +1,6 @@
+# Application web (Django 5.2 = version à support long, jusqu'en avril 2028)
+Django==5.2.20
+gunicorn==23.0.0
+whitenoise==6.9.0
+# Seulement si DATABASE_URL pointe vers PostgreSQL
+psycopg[binary]==3.2.10

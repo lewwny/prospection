@@ -1,0 +1,8 @@
+{% load crm_tags %}<section class="card" id="history"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h2>Historique</h2>
+  {% if activities %}
+  <ol class="timeline">
+    {% for a in activities %}<li class="tl-{{ a.kind }}"><span class="tl-date">{{ a.at|date:"d/m H:i" }}</span> <b>{{ a.label }}</b>{% if a.text %}<details><summary>Voir</summary><pre>{{ a.text }}</pre></details>{% endif %}</li>{% endfor %}
+  </ol>
+  {% else %}<p class="empty">Aucune action pour l'instant.</p>{% endif %}
+</section>

@@ -1,0 +1,48 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Maquette — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>Maquette pour {{ p.name }}</h1>
+<p class="sub">Montre-lui son futur site avant qu'il ne paie : c'est l'argument le plus fort.</p>
+
+{% for m in mockups %}
+<section class="card mockup" id="m{{ m.pk }}">
+  <h2>Maquette du {{ m.created_at|date:"d/m à H:i" }}</h2>
+  <p class="hint">{% if m.views %}{% icon 'eye' 14 %} Ouverte {{ m.views }} fois par le prospect{% else %}Pas encore ouverte par le prospect{% endif %}{% if m.note %} · {{ m.note }}{% endif %}</p>
+  <div class="frame"><iframe src="{% url 'mockup_public' m.token %}" title="Aperçu" loading="lazy" sandbox></iframe></div>
+  {% with url=request.scheme|add:"://"|add:request.get_host|add:m.get_absolute_url %}
+  <input class="url" id="u{{ m.pk }}" value="{{ url }}" readonly>
+  <div class="grid2">
+    <a class="btn primary" href="#" data-share="{{ url }}" data-title="Votre futur site">{% icon 'share' 18 %} Partager</a>
+    <button type="button" class="btn" data-copy="#u{{ m.pk }}">{% icon 'copy' 18 %} Copier le lien</button>
+    {% if p.mobile %}<a class="btn" href="{% sms_link p.phone_e164 'Bonjour, voici la maquette de votre futur site : '|add:url %}">{% icon 'sms' 18 %} Par SMS</a>{% endif %}
+    {% if p.phone_e164 %}<a class="btn" href="{% whatsapp p.phone_e164 'Bonjour, voici la maquette de votre futur site : '|add:url %}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+    <a class="btn" href="{{ m.get_absolute_url }}" target="_blank" rel="noopener">{% icon 'external' 18 %} Ouvrir</a>
+  </div>
+  {% endwith %}
+  <form method="post" action="{% url 'mockup_delete' m.pk %}" data-confirm="Supprimer cette maquette ?">{% csrf_token %}<button class="link danger">{% icon 'trash' 15 %} Supprimer</button></form>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>{% icon 'spark' 18 %} Créer une maquette</h2>
+  {% if pending %}<p class="msg info">Demande envoyée : dans Claude, dis « traite mes demandes Prospection ». La maquette apparaîtra ici.</p>
+  {% else %}<form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="mockup"><button class="btn primary block">Demander la maquette à Claude</button></form>{% endif %}
+  <details>
+    <summary>Ou à la main : copie le prompt dans Claude, puis colle le HTML ici</summary>
+    <textarea id="prompt" rows="12" readonly>{{ prompt }}</textarea>
+    <button type="button" class="btn block" data-copy="#prompt">{% icon 'copy' 18 %} Copier le prompt</button>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <label>Code HTML de la maquette <textarea name="html" rows="6" placeholder="<!DOCTYPE html>…"></textarea></label>
+      <button class="btn block">Enregistrer la maquette</button>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Brief</h2>
+  <pre class="brief" id="brief">{{ brief }}</pre>
+  <button type="button" class="btn block" data-copy="#brief">{% icon 'copy' 18 %} Copier le brief</button>
+</section>
+{% endblock %}

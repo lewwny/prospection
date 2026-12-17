@@ -1,0 +1,90 @@
+{% extends "crm/base.html" %}{% load crm_tags humanize %}
+{% block title %}Réglages — Prospection{% endblock %}
+{% block content %}
+<h1>Réglages</h1>
+<form method="post" class="stack">
+  {% csrf_token %}
+  <section class="card stack">
+    <h2>{% icon 'user' 18 %} Moi</h2>
+    <p class="hint">Utilisé dans les mails, les SMS, les scripts et par Claude. Stocké dans ta base, jamais dans le code.</p>
+    <label>Prénom et nom <input name="me.name" value="{{ cfg.me.name }}" autocomplete="name"></label>
+    <label>Nom commercial <input name="me.brand" value="{{ cfg.me.brand }}"></label>
+    <div class="grid2">
+      <label>Téléphone <input name="me.phone" type="tel" value="{{ cfg.me.phone }}" autocomplete="tel"></label>
+      <label>Ville <input name="me.city" value="{{ cfg.me.city }}"></label>
+    </div>
+    <label>Email de prospection <input name="me.email" type="email" value="{{ cfg.me.email }}" autocapitalize="none"></label>
+    <label>Ton site <input name="me.site" value="{{ cfg.me.site }}" autocapitalize="none" placeholder="https://…"></label>
+    <label>Références clients (vraies) <textarea name="me.refs" rows="2" placeholder="ex. Site de la boulangerie X à Y">{{ cfg.me.refs }}</textarea></label>
+  </section>
+
+  <section class="card stack">
+    <h2>{% icon 'globe' 18 %} Offre site vitrine</h2>
+    <div class="grid2">
+      <label>Prix normal (€) <input name="offer.price" inputmode="decimal" value="{{ cfg.offer.price }}"></label>
+      <label>Prix de lancement (€) <input name="offer.launch" inputmode="decimal" value="{{ cfg.offer.launch }}"></label>
+      <label>Abonnement (€/mois) <input name="offer.mrr" inputmode="decimal" value="{{ cfg.offer.mrr }}"></label>
+      <label>Engagement (mois) <input name="offer.commit" inputmode="numeric" value="{{ cfg.offer.commit }}"></label>
+      <label>Pack pro (€) <input name="offer.pro" inputmode="decimal" value="{{ cfg.offer.pro }}"></label>
+    </div>
+    <label>Ce qui est inclus <textarea name="offer.incl" rows="3">{{ cfg.offer.incl }}</textarea></label>
+    <p class="hint">Mets le prix de lancement égal au prix normal pour ne plus l'afficher.</p>
+  </section>
+
+  <section class="card stack">
+    <h2>{% icon 'store' 18 %} Fidelino</h2>
+    <div class="grid2">
+      <label>Nom <input name="fid.name" value="{{ cfg.fid.name }}"></label>
+      <label>Prix (€/mois) <input name="fid.price" inputmode="decimal" value="{{ cfg.fid.price }}"></label>
+      <label>Essai (jours) <input name="fid.trial" inputmode="numeric" value="{{ cfg.fid.trial }}"></label>
+      <label>Lien d'essai <input name="fid.site" value="{{ cfg.fid.site }}" autocapitalize="none"></label>
+    </div>
+    <label>Argumentaire <textarea name="fid.pitch" rows="3">{{ cfg.fid.pitch }}</textarea></label>
+  </section>
+
+  <section class="card stack">
+    <h2>{% icon 'mail' 18 %} Mailing (anti-spam)</h2>
+    <label>Date du 1er mail de prospection <input type="date" name="mail.start" value="{{ cfg.mail.start }}"></label>
+    <p class="hint">Montée en charge automatique : 10 mails par jour la 1re semaine, 15 la 2e, 20 la 3e, puis 30. Garde ce rythme : c'est ce qui évite les spams.</p>
+    <label>Plafond fixe par jour (0 = automatique) <input name="mail.cap" inputmode="numeric" value="{{ cfg.mail.cap }}"></label>
+    <label>Signature <textarea name="mail.sig" rows="4" placeholder="Prénom Nom&#10;Créateur de sites pour artisans&#10;06…&#10;monsite.fr">{{ cfg.mail.sig }}</textarea></label>
+    <label>Ligne de désinscription <input name="mail.optout" value="{{ cfg.mail.optout }}"></label>
+  </section>
+
+  <section class="card stack">
+    <h2>{% icon 'target' 18 %} Objectifs par jour</h2>
+    <div class="grid2">
+      <label>Appels <input name="goals.calls" inputmode="numeric" value="{{ cfg.goals.calls }}"></label>
+      <label>Mails <input name="goals.mails" inputmode="numeric" value="{{ cfg.goals.mails }}"></label>
+      <label>Visites <input name="goals.visits" inputmode="numeric" value="{{ cfg.goals.visits }}"></label>
+    </div>
+  </section>
+
+  <section class="card stack" id="depart">
+    <h2>{% icon 'map' 18 %} Point de départ des tournées</h2>
+    <label>Ta commune <input name="home.name" value="{{ cfg.home.name }}" placeholder="Nom ou code postal"></label>
+    {% if cfg.home.lat %}<p class="hint">{% icon 'check' 14 %} {{ cfg.home.name }} {{ cfg.home.cp }} trouvée.</p>{% endif %}
+    <label>Rayon des chasses (km) <input name="home.radius" inputmode="numeric" value="{{ cfg.home.radius }}"></label>
+  </section>
+
+  <button class="btn primary block sticky-save">Enregistrer les réglages</button>
+</form>
+
+<section class="card" id="liste-noire">
+  <h2>{% icon 'ban' 18 %} Ne plus contacter <span class="count">{{ bl_count }}</span></h2>
+  <p class="hint">Ces entreprises ne reviendront jamais dans une chasse. Si quelqu'un répond « stop », passe sa fiche en « Ne plus contacter ».</p>
+  {% for b in blacklist %}
+  <div class="row bl"><span class="row-text"><strong>{{ b.label|default:b.value }}</strong><span class="sub">{{ b.get_kind_display }} {{ b.value }}{% if b.reason %} · {{ b.reason }}{% endif %}</span></span>
+    <form method="post" action="{% url 'blacklist_remove' b.pk %}">{% csrf_token %}<button class="link">Retirer</button></form></div>
+  {% empty %}<p class="empty">Liste vide.</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>{% icon 'download' 18 %} Données</h2>
+  <p>{{ counts.site|intcomma }} prospects sites web · {{ counts.fid|intcomma }} prospects Fidelino</p>
+  <p class="links-row"><a href="{% url 'export' %}?camp=site">Exporter sites web (CSV)</a><a href="{% url 'export' %}?camp=fid">Exporter Fidelino (CSV)</a><a href="{% url 'admin:index' %}">Administration</a></p>
+  <p class="hint">Sources : base SIRENE (INSEE), annuaire des entreprises (data.gouv.fr), annuaire RGE (ADEME), OpenStreetMap. Les entreprises opposées à la prospection sont exclues d'office.</p>
+</section>
+
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost block">{% icon 'logout' 18 %} Se déconnecter</button></form>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "crm/base.html" %}{% load crm_tags humanize %}
+{% block title %}Prospects — Prospection{% endblock %}
+{% block content %}
+<form class="search" method="get" action="{% url 'prospects' %}" hx-get="{% url 'prospects' %}" hx-trigger="input delay:350ms, submit" hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="true">
+  <div class="search-line">
+    <div class="searchbar">{% icon 'search' %}<input type="search" name="q" value="{{ f.q }}" placeholder="Nom, ville, métier, tél., CP…" enterkeyhint="search" aria-label="Rechercher"></div>
+    <a class="btn-ic add" href="{% url 'add' %}" aria-label="Ajouter un prospect">{% icon 'plus' 22 %}</a>
+  </div>
+  <details class="filters"{% if f.status or f.grade or f.sector or f.dept or f.contact or f.web or f.hunt %} open{% endif %}>
+    <summary>{% icon 'funnel' 16 %} Filtres et tri</summary>
+    <div class="grid2">
+      <label>Statut
+        <select name="status">
+          <option value="">Tous (sauf « ne plus contacter »)</option>
+          <option value="due"{% if f.status == 'due' %} selected{% endif %}>À faire aujourd'hui</option>
+          {% for k, label in statuses %}<option value="{{ k }}"{% if f.status == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Note
+        <select name="grade"><option value="">Toutes</option>{% for g in "ABC" %}<option{% if f.grade == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+      </label>
+      <label>Métier
+        <select name="sector"><option value="">Tous</option>{% for k, label in sectors %}<option value="{{ k }}"{% if f.sector == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label>Département
+        <select name="dept"><option value="">Tous</option>{% for d, name in depts %}<option value="{{ d }}"{% if f.dept == d %} selected{% endif %}>{{ d }} {{ name }}</option>{% endfor %}</select>
+      </label>
+      <label>Contact
+        <select name="contact">
+          <option value="">Peu importe</option>
+          <option value="mob"{% if f.contact == 'mob' %} selected{% endif %}>Portable</option>
+          <option value="tel"{% if f.contact == 'tel' %} selected{% endif %}>Téléphone</option>
+          <option value="email"{% if f.contact == 'email' %} selected{% endif %}>Email</option>
+          <option value="both"{% if f.contact == 'both' %} selected{% endif %}>Téléphone et email</option>
+        </select>
+      </label>
+      <label>Présence web
+        <select name="web"><option value="">Toutes</option>{% for k, label in web_kinds %}<option value="{{ k }}"{% if f.web == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label>Trier par
+        <select name="sort">
+          <option value="score">Meilleur score</option>
+          <option value="next"{% if f.sort == 'next' %} selected{% endif %}>Prochaine action</option>
+          <option value="new"{% if f.sort == 'new' %} selected{% endif %}>Ajoutés récemment</option>
+          <option value="recent"{% if f.sort == 'recent' %} selected{% endif %}>Entreprise la plus récente</option>
+          <option value="city"{% if f.sort == 'city' %} selected{% endif %}>Ville</option>
+          {% if camp == 'fid' %}<option value="dist"{% if f.sort == 'dist' %} selected{% endif %}>Distance</option>{% endif %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="checked" value="1"{% if f.checked == '1' %} checked{% endif %}> Absence de site vérifiée</label>
+    </div>
+    <p class="filter-links"><a href="{% url 'prospects' %}">Tout effacer</a> · <a href="{% url 'export' %}">{% icon 'download' 14 %} Exporter en CSV</a></p>
+  </details>
+</form>
+<div id="results">
+  <p class="count-line">{{ total|intcomma }} prospect{{ total|pluralize }}{% if f.hunt %} · chasse n°{{ f.hunt }}{% endif %}</p>
+  {% include "crm/_rows.html" %}
+  {% if not total %}<p class="empty">Aucun prospect ne correspond. <a href="{% url 'hunts' %}">Lancer une chasse</a> ou <a href="{% url 'add' %}">en ajouter un</a>.</p>{% endif %}
+</div>
+{% endblock %}

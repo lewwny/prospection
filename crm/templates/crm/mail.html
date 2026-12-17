@@ -1,0 +1,42 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Mail — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>Mail à {{ p.name }}</h1>
+<p class="sub">{{ p.email|default:"Pas d'email connu" }}{% if p.email_kind == 'perso' %} · adresse perso (Gmail, Orange…){% endif %}</p>
+<p class="quota{% if sent_today >= cap %} full{% endif %}">{% icon 'shield' 16 %} {{ sent_today }} / {{ cap }} mails aujourd'hui · {{ cap_note }}</p>
+{% if sent_today >= cap %}<p class="msg warning">Quota du jour atteint : au-delà, tes mails risquent de finir en spam. Garde celui-ci pour demain.</p>{% endif %}
+
+{% if p.camp == 'site' %}
+<nav class="steps" aria-label="Étape">{% for s, label in steps %}<a href="?step={{ s }}" class="pill{% if s == step %} on{% endif %}">{{ label }}</a>{% endfor %}</nav>
+{% endif %}
+
+<p class="src">{% if draft %}{% icon 'spark' 15 %} Écrit par Claude le {{ draft.created_at|date:"d/m à H:i" }}{% if draft.used_at %} · déjà envoyé{% endif %}{% else %}Modèle personnalisé avec ses vraies infos.{% endif %}</p>
+
+<form method="post" class="stack" id="mailform">
+  {% csrf_token %}
+  <input type="hidden" name="step" value="{{ step }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label>Objet <input name="subject" id="m-subject" value="{{ subject }}"></label>
+  <label>Message <textarea name="body" id="m-body" rows="17">{{ body }}</textarea></label>
+  {% if p.email %}
+  <div class="grid2">
+    <a class="btn primary" href="#" data-mailto="{{ p.email }}">{% icon 'mail' 18 %} Ouvrir ma messagerie</a>
+    <a class="btn" href="#" data-gmail="{{ p.email }}" target="_blank" rel="noopener">{% icon 'external' 18 %} Gmail (web)</a>
+  </div>
+  {% endif %}
+  <button type="button" class="btn block" data-copy-mail>{% icon 'copy' 18 %} Copier objet + message</button>
+  <button class="btn ok block" type="submit">{% icon 'check' 18 %} C'est envoyé</button>
+  <p class="hint">Envoie depuis ta boîte pro, en texte simple. « C'est envoyé » note le mail et programme la relance{% if p.camp == 'site' %} ({{ step|add:1 }}/4){% endif %}.</p>
+</form>
+
+<section class="card">
+  <h2>{% icon 'spark' 18 %} Un texte sur mesure par Claude</h2>
+  <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="mail"><button class="btn block">Demander à Claude d'écrire ce mail</button></form>
+  <details>
+    <summary>Ou copie ce prompt dans Claude</summary>
+    <textarea id="prompt" rows="10" readonly>{{ prompt }}</textarea>
+    <button type="button" class="btn block" data-copy="#prompt">{% icon 'copy' 18 %} Copier le prompt</button>
+  </details>
+</section>
+{% endblock %}

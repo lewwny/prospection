@@ -1,0 +1,23 @@
+{% extends "crm/base.html" %}{% load crm_tags humanize %}
+{% block title %}Suivi — Prospection{% endblock %}
+{% block content %}
+<h1>Suivi {% if camp == 'fid' %}Fidelino{% else %}sites web{% endif %}</h1>
+<section class="card">
+  <div class="kpis">
+    <div><b>{{ won.mrr|default:0|eur }}</b><span>par mois</span></div>
+    <div><b>{{ won.setup|default:0|eur }}</b><span>créations encaissées</span></div>
+    <div><b>{{ new|intcomma }}</b><span>jamais contactés</span></div>
+  </div>
+  <ol class="funnel">
+    {% for label, n, w in funnel %}<li><span>{{ label }}</span><i style="width:{{ w }}%"></i><b>{{ n }}</b></li>{% endfor %}
+  </ol>
+  {% if lost %}<p class="hint">{{ lost }} perdu{{ lost|pluralize }}.</p>{% endif %}
+</section>
+{% for key, label, n, items in columns %}
+<details class="col card"{% if n and key != 'gagne' %} open{% endif %}>
+  <summary><span class="chip st-{{ key }}">{{ label }}</span> <b>{{ n }}</b></summary>
+  {% for p in items %}{% include "crm/_card.html" %}{% empty %}<p class="empty">Personne pour l'instant.</p>{% endfor %}
+  {% if n > items|length %}<a class="more-link" href="{% url 'prospects' %}?status={{ key }}&amp;sort=next">Voir les {{ n }} →</a>{% endif %}
+</details>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "crm/base.html" %}{% load crm_tags humanize %}
+{% block title %}Aujourd'hui — Prospection{% endblock %}
+{% block content %}
+{% if setup_needed %}<a class="banner" href="{% url 'settings' %}">{% icon 'user' 18 %}<span>Complète ton profil (nom, téléphone, signature) : il sert dans tous les mails et les scripts.</span>{% icon 'next' 18 %}</a>{% endif %}
+{% if pending_ai %}<a class="banner ai" href="{% url 'claude' %}">{% icon 'spark' 18 %}<span>{{ pending_ai }} demande{{ pending_ai|pluralize }} pour Claude. Dis-lui : « traite mes demandes Prospection ».</span>{% icon 'next' 18 %}</a>{% endif %}
+{% if hunts_running %}<a class="banner" href="{% url 'hunts' %}">{% icon 'search' 18 %}<span>Une chasse est en cours…</span>{% icon 'next' 18 %}</a>{% endif %}
+
+<section class="goals">
+  {% if camp == 'site' %}
+  <div class="goal"><span>Appels</span><b>{{ counts.call }}<small>/{{ goals.calls }}</small></b><i class="bar"><i style="width:{{ counts.call|pct:goals.calls }}%"></i></i></div>
+  <div class="goal"><span>Mails</span><b>{{ counts.mail }}<small>/{{ cap }}</small></b><i class="bar"><i style="width:{{ counts.mail|pct:cap }}%"></i></i></div>
+  {% else %}
+  <div class="goal"><span>Visites</span><b>{{ counts.visit }}<small>/{{ goals.visits }}</small></b><i class="bar"><i style="width:{{ counts.visit|pct:goals.visits }}%"></i></i></div>
+  <div class="goal"><span>Appels</span><b>{{ counts.call }}</b><i class="bar"><i style="width:0"></i></i></div>
+  {% endif %}
+  <div class="goal"><span>Clients</span><b>{{ won.n|default:0 }}</b><small class="mrr">{{ won.mrr|default:0|eur }}/mois</small></div>
+</section>
+
+{% if not total %}
+<div class="card empty-state">
+  <h2>Ta base est vide</h2>
+  <p>Lance ta première chasse : l'appli va chercher {% if camp == 'site' %}les artisans certifiés RGE sans site internet, partout en France{% else %}les commerces autour de chez toi{% endif %}, vérifier leurs contacts et les noter.</p>
+  <a class="btn primary" href="{% url 'hunts' %}">{% icon 'search' %} Lancer une chasse</a>
+</div>
+{% endif %}
+
+<h2 class="sec">À faire aujourd'hui {% if due_count %}<span class="count">{{ due_count }}</span>{% endif %}</h2>
+{% for p in due %}{% include "crm/_card.html" %}{% empty %}<p class="empty">Aucune relance en retard.</p>{% endfor %}
+{% if due_count > due|length %}<a class="more-link" href="{% url 'prospects' %}?status=due">Voir les {{ due_count }} →</a>{% endif %}
+
+{% if camp == 'site' %}
+  <h2 class="sec">À appeler <span class="hint">les meilleurs prospects jamais contactés</span></h2>
+  {% for p in to_call %}{% include "crm/_card.html" %}{% empty %}<p class="empty">Plus de nouveaux prospects avec téléphone : lance une chasse.</p>{% endfor %}
+  {% if fresh_count > to_call|length %}<a class="more-link" href="{% url 'prospects' %}?status=nouveau&amp;contact=tel">{{ fresh_count|intcomma }} nouveaux au total →</a>{% endif %}
+
+  <h2 class="sec">Mails du jour <span class="count">{{ mail_left }} restant{{ mail_left|pluralize }}</span></h2>
+  <p class="hint">{{ cap_note|capfirst }}. Ne dépasse pas ce nombre : c'est ce qui garde tes mails hors des spams.</p>
+  {% for p in to_mail %}
+  <article class="row">
+    <a class="row-main" href="{% url 'mail' p.pk %}?next={{ request.path|urlencode }}">
+      {% grade_badge p %}
+      <span class="row-text"><strong>{{ p.name }}</strong><span class="sub">{{ p.email }}</span></span>
+    </a>
+    <span class="row-acts"><a class="btn small" href="{% url 'mail' p.pk %}?next={{ request.path|urlencode }}">{% icon 'mail' 18 %} Écrire</a></span>
+  </article>
+  {% empty %}<p class="empty">{% if mail_left %}Aucun nouveau prospect avec email.{% else %}Quota atteint pour aujourd'hui. Bravo !{% endif %}</p>{% endfor %}
+{% else %}
+  <h2 class="sec">Tournée du jour</h2>
+  {% if not cfg.home.lat %}
+  <a class="banner" href="{% url 'settings' %}#depart">{% icon 'map' 18 %}<span>Indique ta commune de départ dans les réglages pour préparer tes tournées.</span>{% icon 'next' 18 %}</a>
+  {% endif %}
+  {% if communes %}
+  <nav class="chips-scroll">{% for c, n in communes %}<a href="?commune={{ c|urlencode }}" class="pill{% if c == commune %} on{% endif %}">{{ c }} <small>{{ n }}</small></a>{% endfor %}</nav>
+  {% if maps %}<a class="btn primary block" href="{{ maps }}" target="_blank" rel="noopener">{% icon 'route' %} Itinéraire : {{ stops|length }} commerce{{ stops|length|pluralize }} à {{ commune }}</a>{% endif %}
+  <ol class="tour">
+    {% for p in stops %}<li>{% include "crm/_card.html" %}{% if p.address %}<p class="addr">{% icon 'map' 14 %} {{ p.address }}{% if p.hours %} · {{ p.hours }}{% endif %}</p>{% endif %}</li>{% endfor %}
+  </ol>
+  <p class="hint">Passe aux heures creuses : 9 h 30-11 h 30 ou 14 h 30-16 h 30. Note chaque visite sur la fiche.</p>
+  {% else %}
+  <p class="empty">Aucun commerce à visiter : lance la chasse « Commerces autour de chez moi ».</p>
+  {% endif %}
+{% endif %}
+
+{% if rdv %}
+<h2 class="sec">{% if camp == 'fid' %}Démos prévues{% else %}Prochains RDV{% endif %}</h2>
+{% for p in rdv %}{% include "crm/_card.html" %}{% endfor %}
+{% endif %}
+
+{% endblock %}

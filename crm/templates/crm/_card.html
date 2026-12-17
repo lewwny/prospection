@@ -1,0 +1,18 @@
+{% load crm_tags %}<article class="row">
+  <a class="row-main" href="{{ p.get_absolute_url }}">
+    {% grade_badge p %}
+    <span class="row-text">
+      <strong>{{ p.name }}</strong>
+      <span class="sub">{{ p.job|default:"—" }} · {{ p.city }}{% if p.dept %} ({{ p.dept }}){% endif %}{% if p.dist_km is not None and p.camp == 'fid' %} · {{ p.dist_km|floatformat:1 }} km{% endif %}</span>
+      <span class="meta">
+        {% if p.status != 'nouveau' %}<span class="chip st-{{ p.status }}">{{ p.status_label }}</span>{% endif %}
+        {% if p.next_date and not p.is_closed %}<span class="next{% if p.is_due %} due{% endif %}">{% icon 'clock' 13 %} {{ p.next_label|default:"À suivre" }} · {{ p.next_date|rel_day }}</span>{% endif %}
+        {% if p.web_checked %}<span class="ok-tag" title="Absence de site vérifiée">{% icon 'shield' 13 %} vérifié</span>{% endif %}
+      </span>
+    </span>
+  </a>
+  <span class="row-acts">
+    {% if p.email and p.camp == 'site' %}<a class="btn-ic" href="{% url 'mail' p.pk %}" aria-label="Écrire un mail à {{ p.name }}">{% icon 'mail' %}</a>{% endif %}
+    {% if p.phone_e164 %}<a class="btn-ic call" href="{{ p.phone_e164|tel }}" data-pid="{{ p.pk }}" data-name="{{ p.name }}" aria-label="Appeler {{ p.name }}">{% icon 'phone' %}</a>{% endif %}
+  </span>
+</article>

@@ -1,0 +1,66 @@
+{% load crm_tags %}<div id="suivi">
+{% if p.camp == 'site' and not p.web_checked and p.web_kind != 'site' %}
+<section class="card verify">
+  <h2>{% icon 'shield' 18 %} Vérifie qu'il n'a pas de site</h2>
+  <p class="hint">Les registres officiels ne connaissent pas tous les sites. 10 secondes sur Google avant d'appeler t'évitent un appel inutile.</p>
+  <a class="btn block" href="{{ links.google }}" target="_blank" rel="noopener">{% icon 'search' 18 %} Chercher « {{ p.name }} {{ p.city }} »</a>
+  <form class="grid2" hx-post="{% url 'quick_web' p.pk %}" hx-target="#suivi" hx-swap="outerHTML">
+    <button class="btn ok" name="web_kind" value="none">{% icon 'check' 18 %} Aucun site</button>
+    <button class="btn" name="web_kind" value="social">Facebook / Insta seulement</button>
+    <button class="btn" name="web_kind" value="directory">Annuaires seulement</button>
+    <button class="btn danger-soft" name="web_kind" value="site" data-ask-url>A déjà un site</button>
+    <input type="hidden" name="website" value="">
+  </form>
+</section>
+{% endif %}
+
+<section class="card suivi">
+  <h2>{% if kind == 'call' %}Résultat de l'appel{% else %}Résultat de la visite{% endif %}</h2>
+  <form hx-post="{% url 'result' p.pk %}" hx-target="#suivi" hx-swap="outerHTML">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <div class="grid2 results">
+      {% for k, label in results %}<button class="btn res-{{ k }}" name="result" value="{{ k }}">{{ label }}</button>{% endfor %}
+    </div>
+    <details class="more-opts">
+      <summary>Date du rappel ou du RDV, raison, note</summary>
+      <label>Date <input type="date" name="when" min="{{ today|date:'Y-m-d' }}" value="{{ tomorrow|date:'Y-m-d' }}"></label>
+      <label>Raison (si pas intéressé)
+        <select name="reason"><option value="">—</option>{% for r in lost_reasons %}<option>{{ r }}</option>{% endfor %}</select>
+      </label>
+      <label>Note <input name="note" placeholder="Ce qu'il a dit…"></label>
+    </details>
+  </form>
+  {% if p.tries %}<p class="hint">{{ p.tries }} appel{{ p.tries|pluralize }} sans réponse{% if p.mail_step is not None %} · dernier mail : {% if p.mail_step == 0 %}1er mail{% elif p.mail_step == 3 %}dernier mail{% else %}relance {{ p.mail_step }}{% endif %}{% endif %}.</p>{% elif p.mail_step is not None %}<p class="hint">Dernier mail envoyé : {% if p.mail_step == 0 %}1er mail{% elif p.mail_step == 3 %}dernier mail{% else %}relance {{ p.mail_step }}{% endif %}.</p>{% endif %}
+
+  <h3>Prochaine action</h3>
+  <form class="next-form" hx-post="{% url 'set_next' p.pk %}" hx-target="#suivi" hx-swap="outerHTML">
+    <select name="next_what" aria-label="Action">
+      <option value="">—</option>
+      {% for k, label in next_choices %}<option value="{{ k }}"{% if p.next_what == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <input type="date" name="next_date" value="{{ p.next_date|date:'Y-m-d' }}" aria-label="Date">
+    <button class="btn">OK</button>
+  </form>
+
+  <form class="status-form" hx-post="{% url 'set_status' p.pk %}" hx-target="#suivi" hx-swap="outerHTML" hx-trigger="change">
+    <label>Statut
+      <select name="status">{% for k, label in statuses %}<option value="{{ k }}"{% if p.status == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+  </form>
+  {% if p.status == 'interesse' or p.status == 'rdv' or p.status == 'devis' or p.status == 'gagne' %}
+  <form class="deal" hx-post="{% url 'deal' p.pk %}" hx-target="#suivi" hx-swap="outerHTML">
+    <label>Création (€) <input name="deal_setup" inputmode="decimal" value="{{ p.deal_setup|default_if_none:'' }}" placeholder="{{ cfg.offer.launch }}"></label>
+    <label>Abonnement (€/mois) <input name="deal_mrr" inputmode="decimal" value="{{ p.deal_mrr|default_if_none:'' }}" placeholder="{% if p.camp == 'fid' %}{{ cfg.fid.price }}{% else %}{{ cfg.offer.mrr }}{% endif %}"></label>
+    <button class="btn">Enregistrer</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card quality">
+  <h2>Pourquoi c'est un bon prospect</h2>
+  {% if p.why %}<ul class="why">{% for w in p.why %}<li>{% icon 'check' 16 %} {{ w }}</li>{% endfor %}</ul>{% endif %}
+  {% if p.warn %}<ul class="warn">{% for w in p.warn %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+  {% if p.web_checked %}<p class="hint">{% icon 'shield' 14 %} Présence web vérifiée le {{ p.web_checked|date:"d/m/Y" }} : {{ p.web_label|lower }}.</p>{% endif %}
+</section>
+</div>
+{% if oob %}{% include "crm/_head.html" with oob=1 %}{% include "crm/_history.html" with oob=1 %}{% endif %}

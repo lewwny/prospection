@@ -1,0 +1,14 @@
+{% load crm_tags %}<header id="head" class="fiche-head"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="fh-top">
+    <span class="grade big g{{ p.grade }}">{{ p.grade }}<small>{{ p.score }}</small></span>
+    <div>
+      <h1>{{ p.name }}</h1>
+      <p class="sub">{{ p.job|default:sector_label }}{% if p.city %} · {{ p.city }}{% endif %}{% if p.dept %} ({{ p.dept }}){% endif %}</p>
+    </div>
+  </div>
+  <p class="meta">
+    <span class="chip st-{{ p.status }}">{{ p.status_label }}</span>
+    {% if p.next_date and not p.is_closed %}<span class="next{% if p.is_due %} due{% endif %}">{% icon 'clock' 13 %} {{ p.next_label|default:"À suivre" }} · {{ p.next_date|rel_day }}</span>{% endif %}
+    {% if p.camp == 'site' %}<span class="chip web-{{ p.web_kind }}">{{ p.web_label }}{% if p.web_checked %} ✓{% endif %}</span>{% endif %}
+  </p>
+</header>

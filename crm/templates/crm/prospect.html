@@ -1,0 +1,92 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}{{ p.name }} — Prospection{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'prospects' %}">{% icon 'back' 18 %} Prospects</a>
+{% include "crm/_head.html" %}
+
+<nav class="quick">
+  {% if p.phone_e164 %}<a class="q call" href="{{ p.phone_e164|tel }}" data-pid="{{ p.pk }}" data-name="{{ p.name }}">{% icon 'phone' 22 %}<span>Appeler</span></a>{% endif %}
+  {% if p.email %}<a class="q" href="{% url 'mail' p.pk %}">{% icon 'mail' 22 %}<span>Mail</span></a>{% endif %}
+  {% if p.mobile %}<a class="q" href="{% url 'sms' p.pk %}">{% icon 'sms' 22 %}<span>SMS</span></a>{% endif %}
+  <a class="q" href="{% url 'script' p.pk %}">{% icon 'script' 22 %}<span>{% if p.camp == 'fid' %}Visite{% else %}Script{% endif %}</span></a>
+  {% if p.camp == 'site' %}<a class="q" href="{% url 'mockup' p.pk %}">{% icon 'spark' 22 %}<span>Maquette</span></a>{% endif %}
+  <a class="q" href="{{ links.maps }}" target="_blank" rel="noopener">{% icon 'map' 22 %}<span>Plan</span></a>
+</nav>
+
+{% include "crm/_suivi.html" %}
+
+<section class="card">
+  <h2>Coordonnées</h2>
+  <dl class="facts">
+    {% if p.boss %}<dt>Dirigeant</dt><dd>{{ p.boss }}{% if p.boss_role %} <small>({{ p.boss_role }})</small>{% endif %}</dd>{% endif %}
+    {% if p.phone %}<dt>Téléphone</dt><dd><a href="{{ p.phone_e164|tel }}" data-pid="{{ p.pk }}" data-name="{{ p.name }}">{{ p.phone }}</a> <small>{% if p.mobile %}portable{% else %}fixe{% endif %}</small></dd>{% endif %}
+    {% if p.phone2 %}<dt>Autre numéro</dt><dd><a href="{{ p.phone2_e164|tel }}" data-pid="{{ p.pk }}" data-name="{{ p.name }}">{{ p.phone2 }}</a></dd>{% endif %}
+    {% if p.email %}<dt>Email</dt><dd><a href="{% url 'mail' p.pk %}">{{ p.email }}</a></dd>{% endif %}
+    {% if p.address or p.city %}<dt>Adresse</dt><dd><a href="{{ links.maps }}" target="_blank" rel="noopener">{{ p.address }}{% if p.address %}, {% endif %}{{ p.postcode }} {{ p.city }}</a>{% if dept_name %} <small>({{ dept_name }})</small>{% endif %}</dd>{% endif %}
+    {% if p.website %}<dt>Site</dt><dd><a href="{{ p.website }}" target="_blank" rel="noopener nofollow">{{ p.website|truncatechars:42 }}</a></dd>{% endif %}
+    {% if p.facebook %}<dt>Facebook</dt><dd><a href="{{ p.facebook }}" target="_blank" rel="noopener nofollow">Voir la page</a></dd>{% endif %}
+    {% if p.instagram %}<dt>Instagram</dt><dd><a href="{{ p.instagram }}" target="_blank" rel="noopener nofollow">Voir le compte</a></dd>{% endif %}
+    {% if p.hours %}<dt>Horaires</dt><dd>{{ p.hours }}</dd>{% endif %}
+    {% if p.rating %}<dt>Avis Google</dt><dd>{{ p.rating }}</dd>{% endif %}
+  </dl>
+  <h2>Entreprise</h2>
+  <dl class="facts">
+    {% if p.legal_name and p.legal_name != p.name %}<dt>Raison sociale</dt><dd>{{ p.legal_name }}</dd>{% endif %}
+    {% if p.job %}<dt>Métier</dt><dd>{{ p.job }}</dd>{% endif %}
+    {% if p.created_on %}<dt>Créée le</dt><dd>{{ p.created_on|date:"j F Y" }}{% if years is not None %} <small>({% if years < 1 %}moins d'un an{% else %}{{ years }} an{{ years|pluralize }}{% endif %})</small>{% endif %}</dd>{% endif %}
+    {% if p.staff %}<dt>Effectif</dt><dd>{{ p.staff }}</dd>{% endif %}
+    {% if p.siret %}<dt>SIRET</dt><dd><a href="{{ links.annuaire }}" target="_blank" rel="noopener">{{ p.siret }}</a></dd>{% endif %}
+    {% if p.rge %}<dt>RGE</dt><dd>{{ services|join:" · " }}{% if p.extra.org %}<br><small>Organisme : {{ p.extra.org|join:", " }}{% if p.extra.rgeUntil %} · valide jusqu'au {{ p.extra.rgeUntil }}{% endif %}</small>{% endif %}{% if links.cert %}<br><a href="{{ links.cert }}" target="_blank" rel="noopener">Voir le certificat</a>{% endif %}</dd>{% endif %}
+    {% if p.sources %}<dt>Sources</dt><dd><small>{{ p.sources|join:", " }}</small></dd>{% endif %}
+  </dl>
+  <p class="links-row">
+    <a href="{{ links.google }}" target="_blank" rel="noopener">{% icon 'search' 16 %} Google</a>
+    <a href="{{ links.pj }}" target="_blank" rel="noopener">{% icon 'list' 16 %} PagesJaunes</a>
+    {% if links.annuaire %}<a href="{{ links.annuaire }}" target="_blank" rel="noopener">{% icon 'shield' 16 %} Annuaire officiel</a>{% endif %}
+  </p>
+</section>
+
+<section class="card" id="claude">
+  <h2>{% icon 'spark' 18 %} Claude</h2>
+  {% if requests %}
+  <ul class="plain">{% for r in requests %}<li><span class="chip ok">En attente</span> {{ r.get_kind_display }}</li>{% endfor %}</ul>
+  <p class="hint">Dans Claude, dis : « traite mes demandes Prospection ».</p>
+  {% endif %}
+  <div class="ask-grid">
+    {% if p.camp == 'site' %}
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="check"><button class="btn">{% icon 'shield' 18 %} Vérifier site et contacts</button></form>
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="mail"><button class="btn">{% icon 'mail' 18 %} Écrire le mail</button></form>
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="mockup"><button class="btn">{% icon 'spark' 18 %} Créer la maquette</button></form>
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="script"><button class="btn">{% icon 'phone' 18 %} Préparer l'appel</button></form>
+    {% else %}
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="visit"><button class="btn">{% icon 'store' 18 %} Préparer la visite</button></form>
+    <form hx-post="{% url 'ask_claude' p.pk %}" hx-swap="outerHTML"><input type="hidden" name="kind" value="check"><button class="btn">{% icon 'shield' 18 %} Vérifier les infos</button></form>
+    {% endif %}
+  </div>
+  {% if drafts %}
+  <h3>Textes prêts</h3>
+  <ul class="drafts">
+    {% for d in drafts %}<li><a href="{% if d.kind|slice:':4' == 'mail' %}{% url 'mail' p.pk %}?step={{ d.kind|slice:'4:' }}{% elif d.kind == 'sms' %}{% url 'sms' p.pk %}{% else %}{% url 'script' p.pk %}{% endif %}">{{ d.get_kind_display }}</a> <small>{% if d.author == 'claude' %}par Claude{% endif %} · {{ d.created_at|date:"d/m H:i" }}{% if d.used_at %} · envoyé{% endif %}</small></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if mockups %}
+  <h3>Maquettes</h3>
+  <ul class="drafts">{% for m in mockups %}<li><a href="{% url 'mockup' p.pk %}#m{{ m.pk }}">Maquette du {{ m.created_at|date:"d/m" }}</a> <small>{% if m.views %}{% icon 'eye' 13 %} vue {{ m.views }} fois{% else %}pas encore ouverte{% endif %}</small></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Notes</h2>
+  <form hx-post="{% url 'notes' p.pk %}" hx-trigger="input delay:900ms, change" hx-target="#notes-state" hx-swap="innerHTML">
+    <textarea name="notes" rows="4" placeholder="Ce qu'il t'a dit, ses besoins, le meilleur moment pour l'appeler…">{{ p.notes }}</textarea>
+    <span id="notes-state" class="hint"></span>
+  </form>
+</section>
+
+{% include "crm/_history.html" %}
+
+<p class="footer-links">
+  <a href="{% url 'edit' p.pk %}">{% icon 'edit' 16 %} Modifier la fiche</a>
+  <a href="{% url 'stop' p.pk %}" class="danger">{% icon 'ban' 16 %} Ne plus contacter</a>
+</p>
+{% endblock %}

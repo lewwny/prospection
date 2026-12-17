@@ -1,0 +1,49 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Claude — Prospection{% endblock %}
+{% block content %}
+<h1>{% icon 'spark' 24 %} Claude</h1>
+<p class="sub">Claude est l'IA de l'appli, avec ton abonnement Claude et sans clé API : il écrit tes mails, prépare tes appels, crée les maquettes, vérifie les prospects sur le web et en trouve de nouveaux.</p>
+
+<section class="card">
+  <h2>Demandes en attente {% if pending %}<span class="count">{{ pending|length }}</span>{% endif %}</h2>
+  {% for r in pending %}
+  <div class="row req">
+    <span class="row-text"><strong>{{ r.get_kind_display }}</strong><span class="sub">{% if r.prospect %}<a href="{{ r.prospect.get_absolute_url }}">{{ r.prospect.name }}</a> · {% endif %}{{ r.created_at|date:"d/m H:i" }}</span></span>
+    <form method="post">{% csrf_token %}<button class="link" name="cancel" value="{{ r.pk }}">Annuler</button></form>
+  </div>
+  {% empty %}<p class="empty">Aucune. Sur une fiche prospect, touche « Demander à Claude ».</p>{% endfor %}
+  {% if pending %}
+  <p class="hint">Ouvre Claude (appli ou claude.ai) et dis simplement :</p>
+  <div class="say"><span id="say-0">Traite mes demandes Prospection.</span><button type="button" class="btn-ic" data-copy="#say-0" aria-label="Copier">{% icon 'copy' 18 %}</button></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Ce que tu peux lui demander</h2>
+  {% for s in sayings %}<div class="say"><span id="say-{{ forloop.counter }}">{{ s }}</span><button type="button" class="btn-ic" data-copy="#say-{{ forloop.counter }}" aria-label="Copier">{% icon 'copy' 18 %}</button></div>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Connecter Claude (une seule fois)</h2>
+  {% if is_local %}<p class="msg warning">L'appli tourne sur ton ordinateur : Claude ne peut pas la joindre. Mets-la en ligne (voir le guide de déploiement), puis reviens sur cette page.</p>{% endif %}
+  <ol class="steps-list">
+    <li>Sur <b>claude.ai</b> (ordinateur, ou navigateur du téléphone) : <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
+    <li>Nom : <b>Prospection</b>. Adresse : celle-ci ↓</li>
+  </ol>
+  <input class="url" id="mcp-url" value="{{ mcp_url }}" readonly>
+  <button type="button" class="btn primary block" data-copy="#mcp-url">{% icon 'copy' 18 %} Copier l'adresse du connecteur</button>
+  <ol class="steps-list" start="3">
+    <li>Dans une conversation, active « Prospection » dans le menu des outils. Ça marche aussi dans l'appli Claude du téléphone.</li>
+    <li>Dis : « Lis mes consignes Prospection » pour vérifier que tout marche.</li>
+  </ol>
+  <p class="hint">{% icon 'shield' 14 %} Cette adresse donne accès à ta base : ne la partage pas. Si elle a fuité, crée-en une nouvelle (l'ancienne cessera de marcher).</p>
+  <form method="post" action="{% url 'new_token' %}" data-confirm="Créer une nouvelle adresse ? Il faudra la remettre dans Claude.">{% csrf_token %}<button class="link">Créer une nouvelle adresse</button></form>
+</section>
+
+{% if done %}
+<section class="card">
+  <h2>Faites récemment</h2>
+  {% for r in done %}<div class="row req"><span class="row-text"><strong>{{ r.get_kind_display }}</strong><span class="sub">{% if r.prospect %}<a href="{{ r.prospect.get_absolute_url }}">{{ r.prospect.name }}</a> · {% endif %}{{ r.done_at|date:"d/m H:i" }}{% if r.result %} · {{ r.result|truncatechars:80 }}{% endif %}</span></span></div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

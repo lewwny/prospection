@@ -1,0 +1,29 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Ajouter un prospect{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'prospects' %}">{% icon 'back' 18 %} Prospects</a>
+<h1>Ajouter un prospect</h1>
+{% if errors.dup %}<p class="msg error">Déjà dans ta base : <a href="{{ errors.dup.get_absolute_url }}">{{ errors.dup.name }}</a>.</p>{% elif errors.dup is None and 'dup' in errors %}<p class="msg error">Ce prospect est sur ta liste « ne plus contacter ».</p>{% endif %}
+<form method="post" class="stack card">
+  {% csrf_token %}
+  <label>Campagne
+    <select name="camp"><option value="site"{% if camp == 'site' %} selected{% endif %}>Sites web</option><option value="fid"{% if camp == 'fid' %} selected{% endif %}>Fidelino</option></select>
+  </label>
+  <label>Nom de l'entreprise {% if errors.name %}<em class="err">{{ errors.name }}</em>{% endif %}<input name="name" value="{{ data.name }}" required></label>
+  <label>Métier
+    <select name="sector"><option value="">—</option>{% for k, label in sectors %}<option value="{{ k }}"{% if data.sector == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <div class="grid2">
+    <label>Code postal <input name="postcode" value="{{ data.postcode }}" inputmode="numeric" maxlength="5"></label>
+    <label>Ville <input name="city" value="{{ data.city }}"></label>
+  </div>
+  <label>Téléphone {% if errors.phone %}<em class="err">{{ errors.phone }}</em>{% endif %}<input name="phone" type="tel" value="{{ data.phone }}"></label>
+  <label>Email <input name="email" type="email" value="{{ data.email }}" autocapitalize="none"></label>
+  <label>Site internet (s'il en a un) <input name="website" value="{{ data.website }}" autocapitalize="none"></label>
+  <label>Présence web
+    <select name="web_kind">{% for k, label in web_kinds %}<option value="{{ k }}"{% if data.web_kind == k or not data.web_kind and k == 'unknown' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <label>Notes <textarea name="notes" rows="3">{{ data.notes }}</textarea></label>
+  <button class="btn primary block">Ajouter</button>
+</form>
+{% endblock %}

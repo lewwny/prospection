@@ -1,0 +1,24 @@
+# Données de prospects : JAMAIS dans le dépôt (il est public)
+out/
+data/
+var/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.csv
+*.xlsx
+*.json.gz
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+staticfiles/
+
+# Divers
+.DS_Store
+node_modules/

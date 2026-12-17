@@ -1,0 +1,16 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}SMS — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>SMS à {{ p.name }}</h1>
+<p class="sub">{{ p.phone }}{% if not p.mobile %} · ce numéro n'est pas un portable{% endif %}</p>
+{% if draft %}<p class="src">{% icon 'spark' 15 %} Écrit par Claude le {{ draft.created_at|date:"d/m à H:i" }}</p>{% endif %}
+<form method="post" class="stack">
+  {% csrf_token %}
+  <label>Message <textarea name="body" id="s-body" rows="6" maxlength="600">{{ body }}</textarea></label>
+  <p class="hint"><span data-count-for="#s-body">{{ body|length }}</span> caractères · reste court et garde « STOP » pour qu'il puisse refuser.</p>
+  {% if to %}<a class="btn primary block" href="{{ sms_url }}" data-sms="{{ to }}">{% icon 'sms' 18 %} Ouvrir mes SMS</a>
+  <a class="btn block" href="{% whatsapp p.phone_e164 body %}" data-wa="{{ p.phone_e164 }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+  <button class="btn ok block">{% icon 'check' 18 %} C'est envoyé</button>
+</form>
+{% endblock %}

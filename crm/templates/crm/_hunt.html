@@ -1,0 +1,14 @@
+{% load crm_tags %}<section id="hunt-live" class="card"{% if h.running %} hx-get="{% url 'hunt' h.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <p><span class="chip hs-{{ h.status }}">{{ h.get_status_display }}</span> <small>lancée le {{ h.created_at|date:"d/m/Y à H:i" }}</small></p>
+  {% if h.running %}<div class="spinner" aria-hidden="true"></div><p class="progress">{{ h.progress }}</p><p class="hint">Tu peux fermer cette page : la chasse continue. Compte 2 à 10 minutes.</p>{% endif %}
+  {% if h.status == 'done' %}
+  <div class="kpis">
+    <div><b>{{ h.created }}</b><span>nouveaux</span></div>
+    <div><b>{{ h.updated }}</b><span>complétés</span></div>
+    <div><b>{{ h.skipped }}</b><span>déjà connus</span></div>
+  </div>
+  {% if h.created %}<a class="btn primary block" href="{% url 'prospects' %}?hunt={{ h.pk }}&amp;sort=score">Voir les {{ h.created }} nouveaux prospects</a>{% endif %}
+  {% endif %}
+  {% if h.status == 'failed' %}<p class="msg error">{{ h.progress }}</p>{% endif %}
+  <details{% if h.status == 'failed' %} open{% endif %}><summary>Journal</summary><pre class="log">{{ h.log }}</pre></details>
+</section>

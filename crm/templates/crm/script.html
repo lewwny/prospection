@@ -1,0 +1,30 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}{% if camp == 'fid' %}Visite{% else %}Appel{% endif %} — {{ p.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ p.get_absolute_url }}">{% icon 'back' 18 %} {{ p.name }}</a>
+<h1>{% if camp == 'fid' %}Préparer la visite{% else %}Script d'appel{% endif %}</h1>
+<p class="sub">{{ p.name }} · {{ p.job }} · {{ p.city }}</p>
+{% if p.phone_e164 %}<a class="btn ok block" href="{{ p.phone_e164|tel }}" data-pid="{{ p.pk }}" data-name="{{ p.name }}">{% icon 'phone' 18 %} Appeler {{ p.phone }}</a>{% endif %}
+
+{% if draft %}
+<section class="card">
+  <h2>{% icon 'spark' 18 %} Préparé par Claude</h2>
+  <div class="prose">{{ draft.body|linebreaks }}</div>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Déroulé</h2>
+  <ol class="script">{% for title, text in steps %}<li><b>{{ title }}</b><p>{{ text }}</p></li>{% endfor %}</ol>
+</section>
+
+<section class="card">
+  <h2>Objections</h2>
+  {% for o, a in objections %}<details class="obj"><summary>{{ o }}</summary><p>{{ a }}</p></details>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Ce que tu sais sur lui</h2>
+  <ul class="plain">{% for f in facts %}<li>{{ f }}</li>{% endfor %}</ul>
+</section>
+{% endblock %}

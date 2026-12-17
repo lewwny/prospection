@@ -1,0 +1,7 @@
+{% extends "crm/base.html" %}{% load crm_tags %}
+{% block title %}Chasse n°{{ h.pk }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'hunts' %}">{% icon 'back' 18 %} Chasses</a>
+<h1>{{ h.get_kind_display }}</h1>
+{% include "crm/_hunt.html" %}
+{% endblock %}
